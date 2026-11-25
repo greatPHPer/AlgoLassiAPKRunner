@@ -1,0 +1,119 @@
+# AlgoLassi APK Runner
+
+A portable Linux desktop application for installing and launching Android APKs without a traditional virtual machine.
+
+> **Status: Project bootstrap / architecture planning.** The Android runtime is not implemented yet.
+
+## Product goal
+
+The intended user experience is deliberately simple:
+
+1. Launch the portable APK Runner application.
+2. Choose an `.apk` file.
+3. Let APK Runner prepare or start its Android userspace runtime.
+4. Install the APK and launch its Android activity in a desktop window.
+
+The project takes inspiration from the portable, self-contained workflow of **CloudRunner Linux on Windows v0.1.0 Preview 1**. It is a separate project with a different runtime and compatibility model.
+
+## Core architectural decision
+
+**No guest virtual machine and no separate Android kernel.**
+
+APK Runner is intended to use the Linux host kernel and run an Android userspace environment in a container. The userspace must provide the Android components APKs depend on, including:
+
+- Android Runtime (ART)
+- Android framework and system services
+- Android package manager
+- Android native libraries and graphics components
+
+A container is not an Android runtime by itself. The project must package or provision a compatible Android userspace image and integrate it with the host's graphics, input, audio, networking, and IPC facilities.
+
+Waydroid is an architectural reference and a useful feasibility baseline. The long-term goal is to provide an APK Runner-owned launcher, bootstrapper, runtime lifecycle manager, and portable packaging experience rather than merely exposing a container command.
+
+## Portability model
+
+The application should support two runtime delivery modes:
+
+- **Bundled runtime:** the portable distribution includes a compatible Android userspace image.
+- **First-run provisioning:** the smaller application downloads and verifies the runtime on first launch.
+
+The application and its data should be relocatable where practical. Portability does not mean that every Linux host is automatically compatible: the host kernel, Binder support, container namespaces, permissions, graphics stack, and device access still matter.
+
+APK Runner must perform a compatibility preflight and explain missing host capabilities clearly. It must not silently assume that it can install kernel modules or modify privileged system configuration.
+
+## Initial target
+
+The first engineering target is:
+
+- Linux desktop on x86-64
+- Existing host Linux kernel (no guest kernel)
+- Container-based Android userspace
+- APK installation and launch for compatible native ABI packages
+- A desktop launcher with a clear runtime status and diagnostic logs
+
+ARM-only APK translation, Google Play services, multi-instance support, gaming-oriented input mapping, and a custom Android kernel are not MVP requirements.
+
+## Proposed components
+
+| Component | Responsibility |
+| --- | --- |
+| Desktop application | APK selection, runtime status, settings, logs |
+| Bootstrapper | Detect host capabilities and prepare the runtime |
+| Runtime manager | Start, stop, and monitor the Android container |
+| Android userspace image | ART, framework, package manager, system services |
+| APK installer/launcher | Install APKs and launch resolved activities |
+| Host integration | Display, input, audio, clipboard, networking, file access |
+
+The desktop UI technology and the exact Android userspace distribution will be confirmed during the first technical spike. Waydroid/LXC should be evaluated before implementing a new container supervisor.
+
+## Roadmap
+
+### Milestone 0 — Repository and feasibility
+
+- [x] Record product goals and the no-VM architecture
+- [ ] Document supported host capabilities and constraints
+- [ ] Evaluate reuse of Waydroid components and licensing
+- [ ] Define the portable runtime directory layout
+
+### Milestone 1 — Host preflight
+
+- [ ] Detect CPU architecture and Linux distribution
+- [ ] Check Binder/BinderFS availability
+- [ ] Check namespaces, container tooling, and required permissions
+- [ ] Check graphics/session availability
+- [ ] Produce actionable diagnostics without changing the host
+
+### Milestone 2 — Android runtime proof of concept
+
+- [ ] Prepare a compatible Android userspace
+- [ ] Start and stop it through a controlled runtime manager
+- [ ] Verify Android system services and package manager
+- [ ] Capture diagnostic logs
+
+### Milestone 3 — APK workflow
+
+- [ ] Select an APK from the desktop UI
+- [ ] Install it through Android Package Manager
+- [ ] Resolve and launch its main activity
+- [ ] Report install and launch failures clearly
+
+### Milestone 4 — Desktop integration and packaging
+
+- [ ] Integrate app display, input, audio, and clipboard
+- [ ] Implement bundled and first-run runtime provisioning
+- [ ] Create a relocatable portable distribution
+- [ ] Add repeatable smoke tests and release documentation
+
+## Engineering principles
+
+- Do not require a virtual machine.
+- Do not build or ship a guest Linux/Android kernel for the initial design.
+- Do not claim universal APK compatibility.
+- Detect host prerequisites before attempting runtime startup.
+- Keep privileged operations small, explicit, and auditable.
+- Respect upstream licenses and retain notices for all redistributed components.
+- Make runtime failures diagnosable from logs.
+
+## License
+
+No project license has been selected yet. Do not assume that this repository or its future binaries may be redistributed under an open-source license until one is explicitly chosen.
