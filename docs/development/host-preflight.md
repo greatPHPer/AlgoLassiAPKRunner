@@ -10,21 +10,21 @@ Preflight must not install packages, load kernel modules, create devices, change
 
 The command-line implementation lives in:
 
-- \`src/APKRunner.HostProbe/\`
-- Tests: \`tests/APKRunner.HostProbe.Tests/\`
+- `src/APKRunner.HostProbe/`
+- Tests: `tests/APKRunner.HostProbe.Tests/`
 
 | Check ID | What it inspects | Initial treatment |
 | --- | --- | --- |
-| \`platform.linux\` | Current operating system | Required: non-Linux is blocked |
-| \`cpu.architecture\` | Process architecture | Required: first MVP targets x86-64 |
-| \`os.distribution\` | \`/etc/os-release\` | Informational |
-| \`kernel.release\` | \`/proc/sys/kernel/osrelease\` | Informational until runtime baseline is fixed |
-| \`android.binder\` | Binder filesystem support and common Binder device paths | Warning until all expected devices are visible |
-| \`container.namespaces\` | Current namespace handles and user namespace limit | Warning when incomplete or unconfirmed |
-| \`container.cgroups\` | cgroup v2 controller file / cgroup directory | Informational warning for legacy or unconfirmed layouts |
-| \`display.session\` | Wayland/X11 environment variables | Warning when no graphical session is detected |
-| \`graphics.dri\` | DRM render and card nodes under \`/dev/dri\` | Warning when no render node is visible |
-| \`container.lxc\` | LXC start and inspection commands on PATH | Informational until LXC is selected |
+| `platform.linux` | Current operating system | Required: non-Linux is blocked |
+| `cpu.architecture` | Process architecture | Required: first MVP targets x86-64 |
+| `os.distribution` | `/etc/os-release` | Informational |
+| `kernel.release` | `/proc/sys/kernel/osrelease` | Informational until runtime baseline is fixed |
+| `android.binder` | Binder filesystem support and common Binder device paths | Warning until all expected devices are visible |
+| `container.namespaces` | Current namespace handles and user namespace limit | Warning when incomplete or unconfirmed |
+| `container.cgroups` | cgroup v2 controller file / cgroup directory | Informational warning for legacy or unconfirmed layouts |
+| `display.session` | Wayland/X11 environment variables | Warning when no graphical session is detected |
+| `graphics.dri` | DRM render and card nodes under `/dev/dri` | Warning when no render node is visible |
+| `container.lxc` | LXC start and inspection commands on PATH | Informational until LXC is selected |
 
 Only Linux and x86-64 are hard blockers in this first pass. All Android runtime and graphics checks are provisional: the selected Android userspace may change their exact requirements.
 
@@ -43,24 +43,24 @@ The runtime proof of concept must perform controlled integration tests for these
 
 Build and run with the .NET 10 SDK:
 
-\`\`\`bash
+```bash
 dotnet build AlgoLassiAPKRunner.sln -c Release
 dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release
-\`\`\`
+```
 
 Machine-readable output:
 
-\`\`\`bash
+```bash
 dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release -- --json
-\`\`\`
+```
 
 The JSON document uses schema version 1. Each check contains a stable ID, name, status, summary, evidence, required-for-MVP flag, and recommendation.
 
 Exit codes:
 
-- \`0\`: the host is not blocked; warnings may still be present.
-- \`2\`: at least one required host check failed.
-- \`64\`: command-line usage error.
+- `0`: the host is not blocked; warnings may still be present.
+- `2`: at least one required host check failed.
+- `64`: command-line usage error.
 
 ## Acceptance criteria
 

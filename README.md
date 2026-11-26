@@ -9,7 +9,7 @@ A portable Linux desktop application for installing and launching Android APKs w
 The intended user experience is deliberately simple:
 
 1. Launch the portable APK Runner application.
-2. Choose an \`.apk\` file.
+2. Choose an `.apk` file.
 3. Let APK Runner prepare or start its Android userspace runtime.
 4. Install the APK and launch its Android activity in a desktop window.
 
@@ -38,16 +38,16 @@ The repository now contains a read-only .NET 10 command-line tool that checks th
 
 Requirements: .NET 10 SDK and a Linux host for meaningful Linux compatibility results.
 
-\`\`\`bash
+```bash
 dotnet build AlgoLassiAPKRunner.sln -c Release
 dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release
-\`\`\`
+```
 
 Machine-readable JSON:
 
-\`\`\`bash
+```bash
 dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release -- --json
-\`\`\`
+```
 
 Current checks include Linux/x86-64 target detection, distribution and kernel identification, Binder visibility, namespace handles and user-namespace limit, cgroup v2 visibility, Wayland/X11 session environment, DRM nodes, and LXC command discovery.
 
@@ -55,11 +55,11 @@ Current checks include Linux/x86-64 target detection, distribution and kernel id
 
 ### Build and test
 
-\`\`\`bash
+```bash
 dotnet restore AlgoLassiAPKRunner.sln
 dotnet build AlgoLassiAPKRunner.sln -c Release --no-restore
 dotnet test AlgoLassiAPKRunner.sln -c Release --no-build
-\`\`\`
+```
 
 GitHub Actions runs the same build and test flow on pushes and pull requests.
 
