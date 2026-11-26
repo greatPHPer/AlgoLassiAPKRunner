@@ -39,6 +39,12 @@ Only Linux and x86-64 are hard blockers in this first pass. All Android runtime 
 
 The runtime proof of concept must perform controlled integration tests for these capabilities. The preflight does not perform privileged or state-changing probes.
 
+## Validation status
+
+The source, CLI, and unit tests are committed. The GitHub Actions workflow is configured, but the latest jobs terminate before a runner is assigned: GitHub reports an empty step list and runner ID 0. Consequently, those runs have not performed checkout, restore, build, or test. Do not interpret the red workflow status as a compiler/test failure or as a successful validation.
+
+Run the commands below on a machine with the .NET 10 SDK. A Linux x86-64 host is needed for meaningful Linux compatibility output.
+
 ## Run it
 
 Build and run with the .NET 10 SDK:

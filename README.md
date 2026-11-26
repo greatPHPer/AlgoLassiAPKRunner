@@ -2,7 +2,7 @@
 
 A portable Linux desktop application for installing and launching Android APKs without a traditional virtual machine.
 
-> **Status: Milestone 1 implemented — read-only Linux host preflight CLI.** The Android userspace runtime and desktop launcher are not implemented yet.
+> **Status: Milestone 1 implementation committed — read-only Linux host preflight CLI and unit tests added.** Build/test verification is pending because the current GitHub Actions jobs fail before a runner is assigned. The Android userspace runtime and desktop launcher are not implemented yet.
 
 ## Product goal
 
@@ -61,7 +61,7 @@ dotnet build AlgoLassiAPKRunner.sln -c Release --no-restore
 dotnet test AlgoLassiAPKRunner.sln -c Release --no-build
 ```
 
-GitHub Actions runs the same build and test flow on pushes and pull requests.
+A GitHub Actions workflow is configured for pushes and pull requests. The latest workflow jobs terminated before runner assignment with no steps executed, so no GitHub-hosted build or test result is available yet. Run the commands above locally until Actions runner execution is available.
 
 ## Portability model
 
