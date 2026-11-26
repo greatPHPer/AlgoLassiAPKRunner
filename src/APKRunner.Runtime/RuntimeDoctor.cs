@@ -89,7 +89,7 @@ public sealed class RuntimeDoctor
 
         var appArmorEnabled = _files.ReadAllText("/sys/module/apparmor/parameters/enabled")?
             .Trim()
-            .StartsWith('Y', StringComparison.OrdinalIgnoreCase) == true;
+            .StartsWith("Y", StringComparison.OrdinalIgnoreCase) == true;
         checks.Add(new DoctorCheck(
             "host.apparmor.kernel",
             "AppArmor kernel support",
