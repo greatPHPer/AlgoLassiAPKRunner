@@ -9,7 +9,8 @@ VENDOR_IMAGE="${APK_RUNNER_VENDOR_IMAGE:-/mnt/c/APKRunnerImages/vendor.img}"
 LOWER="${APK_RUNNER_SYSTEM_LOWER:-$RUNTIME_ROOT/mounts/system-lower}"
 OVERLAY_ROOT="${APK_RUNNER_OVERLAY_ROOT:-$RUNTIME_ROOT/overlay/system}"
 UPPER="${APK_RUNNER_OVERLAY_UPPER:-$OVERLAY_ROOT/upper}"
-WORKDIR="${APK_RUNNER_OVERLAY_WORKDIR:-$OVERLAY_ROOT/work-runtime/work}"
+WORK_PARENT="${APK_RUNNER_OVERLAY_WORK_PARENT:-$OVERLAY_ROOT/work-runtime}"
+WORKDIR="${APK_RUNNER_OVERLAY_WORKDIR:-}"
 ROOTFS="${APK_RUNNER_ROOTFS:-$RUNTIME_ROOT/rootfs}"
 DATA="${APK_RUNNER_ANDROID_DATA:-$RUNTIME_ROOT/data}"
 PATCH="$UPPER/system/system_ext/etc/init/init.lineage-system_ext.rc"
@@ -27,7 +28,7 @@ for directory in "$UPPER" "$ROOTFS" "$DATA"; do
 done
 
 # These are mountpoint/work directories, not data directories.
-root mkdir -p "$LOWER" "$WORKDIR"
+root mkdir -p "$LOWER"
 
 mounts=("$LOWER" "$ROOTFS" "$ROOTFS/vendor" "$ROOTFS/data")
 count=0
@@ -62,11 +63,23 @@ fi
 (( count == 0 )) ||
     die "Partial mount state ($count/4). Inspect with findmnt -R '$ROOTFS'; refusing automatic repair."
 
-[[ -n "$(root find "$WORKDIR" -mindepth 1 -maxdepth 1 -print -quit)" ]] &&
+# OverlayFS requires a fresh, empty workdir for each new mount.
+# It creates its own internal "work" entries under the supplied directory.
+# Allocate a unique directory rather than reusing a previous mount's workdir.
+root mkdir -p "$WORK_PARENT"
+if [[ -z "$WORKDIR" ]]; then
+    WORKDIR="$(root mktemp -d "$WORK_PARENT/session.XXXXXXXX")"
+else
+    root mkdir -p "$WORKDIR"
+fi
+
+[[ -z "$(root find "$WORKDIR" -mindepth 1 -maxdepth 1 -print -quit)" ]] ||
     die "OverlayFS work directory is not empty: $WORKDIR. No files were removed."
 
 [[ "$(root stat -c '%d' "$UPPER")" == "$(root stat -c '%d' "$WORKDIR")" ]] ||
     die "OverlayFS upper and work directories are on different filesystems."
+
+echo "Using fresh OverlayFS work directory: $WORKDIR"
 
 root test -f "$PATCH" || die "Persistent keychord patch is missing: $PATCH"
 
@@ -133,6 +146,7 @@ root cmp -s "$PATCH" "$ROOTFS/system/system_ext/etc/init/init.lineage-system_ext
     die "Keychord patch is not visible in the merged rootfs."
 
 echo "========== ASSEMBLY COMPLETE =========="
+echo "OverlayFS work directory: $WORKDIR"
 findmnt --mountpoint "$LOWER"
 findmnt --mountpoint "$ROOTFS"
 findmnt --mountpoint "$ROOTFS/vendor"
