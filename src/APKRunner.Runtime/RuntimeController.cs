@@ -8,6 +8,7 @@ public sealed class RuntimeController
     private readonly ICommandRunner _commands;
     private readonly IRuntimeFileSystem _files;
     private readonly RuntimeDoctor _doctor;
+    private readonly RuntimeHostPreparer _hostPreparer;
 
     public RuntimeController(
         RuntimeSettings settings,
@@ -18,9 +19,12 @@ public sealed class RuntimeController
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         _files = files ?? throw new ArgumentNullException(nameof(files));
         _doctor = new RuntimeDoctor(settings, commands, files);
+        _hostPreparer = new RuntimeHostPreparer(commands, files);
     }
 
     public IReadOnlyList<DoctorCheck> Doctor() => _doctor.Run();
+
+    public RuntimeOperationResult PrepareHost() => _hostPreparer.Prepare();
 
     public RuntimeOperationResult Status()
     {
