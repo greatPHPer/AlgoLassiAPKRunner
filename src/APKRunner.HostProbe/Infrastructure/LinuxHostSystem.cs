@@ -67,7 +67,7 @@ public sealed class LinuxHostSystem : IHostSystem
             var physicalDirectory = MapPath(directory);
             return Directory.Exists(physicalDirectory)
                 ? Directory.GetFiles(physicalDirectory, searchPattern)
-                    .Select(Path.GetFileName)
+                    .Select(file => Path.GetFileName(file))
                     .Where(name => !string.IsNullOrWhiteSpace(name))
                     .Select(name => $"{directory.TrimEnd('/')}/{name}")
                     .ToArray()

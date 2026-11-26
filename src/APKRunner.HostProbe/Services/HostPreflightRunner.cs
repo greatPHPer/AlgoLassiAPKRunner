@@ -365,9 +365,10 @@ public sealed class HostPreflightRunner
     {
         foreach (var directory in searchPath.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (_system.PathExists(Path.Combine(directory, executable)))
+            var candidate = $"{directory.TrimEnd('/')}/{executable}";
+            if (_system.PathExists(candidate))
             {
-                return Path.Combine(directory, executable);
+                return candidate;
             }
         }
 
