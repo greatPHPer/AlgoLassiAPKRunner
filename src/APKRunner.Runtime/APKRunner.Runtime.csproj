@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>APKRunner.Runtime</RootNamespace>
+    <AssemblyName>APKRunner.Runtime</AssemblyName>
+    <Description>Explicit lifecycle controller for the APK Runner Android userspace runtime.</Description>
+  </PropertyGroup>
+</Project>
