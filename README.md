@@ -2,14 +2,14 @@
 
 A portable Linux desktop application for installing and launching Android APKs without a traditional virtual machine.
 
-> **Status: Project bootstrap / architecture planning.** The Android runtime is not implemented yet.
+> **Status: Milestone 1 implemented — read-only Linux host preflight CLI.** The Android userspace runtime and desktop launcher are not implemented yet.
 
 ## Product goal
 
 The intended user experience is deliberately simple:
 
 1. Launch the portable APK Runner application.
-2. Choose an `.apk` file.
+2. Choose an \`.apk\` file.
 3. Let APK Runner prepare or start its Android userspace runtime.
 4. Install the APK and launch its Android activity in a desktop window.
 
@@ -30,6 +30,39 @@ A container is not an Android runtime by itself. The project must package or pro
 
 Waydroid is an architectural reference and a useful feasibility baseline. The long-term goal is to provide an APK Runner-owned launcher, bootstrapper, runtime lifecycle manager, and portable packaging experience rather than merely exposing a container command.
 
+## First executable component: Host Preflight
+
+The repository now contains a read-only .NET 10 command-line tool that checks the initial Linux host requirements. It does not need root and does not modify the host.
+
+### Run
+
+Requirements: .NET 10 SDK and a Linux host for meaningful Linux compatibility results.
+
+\`\`\`bash
+dotnet build AlgoLassiAPKRunner.sln -c Release
+dotnet run --project src/APKRunner.HostProbe -c Release
+\`\`\`
+
+Machine-readable JSON:
+
+\`\`\`bash
+dotnet run --project src/APKRunner.HostProbe -c Release -- --json
+\`\`\`
+
+Current checks include Linux/x86-64 target detection, distribution and kernel identification, Binder visibility, namespace handles and user-namespace limit, cgroup v2 visibility, Wayland/X11 session environment, DRM nodes, and LXC command discovery.
+
+**Interpretation:** Linux and x86-64 are the only hard blockers in this first pass. Binder, namespace, cgroup, display, graphics, and LXC checks are provisional warnings because the exact Android userspace and container strategy have not yet been finalized. Device presence is not proof of device permissions or runtime operation.
+
+### Build and test
+
+\`\`\`bash
+dotnet restore AlgoLassiAPKRunner.sln
+dotnet build AlgoLassiAPKRunner.sln -c Release --no-restore
+dotnet test AlgoLassiAPKRunner.sln -c Release --no-build
+\`\`\`
+
+GitHub Actions runs the same build and test flow on pushes and pull requests.
+
 ## Portability model
 
 The application should support two runtime delivery modes:
@@ -40,8 +73,6 @@ The application should support two runtime delivery modes:
 The application and its data should be relocatable where practical. Portability does not mean that every Linux host is automatically compatible: the host kernel, Binder support, container namespaces, permissions, graphics stack, and device access still matter.
 
 APK Runner must perform a compatibility preflight and explain missing host capabilities clearly. It must not silently assume that it can install kernel modules or modify privileged system configuration.
-
-See [Portable runtime architecture](docs/architecture/portable-runtime.md) for the planned lifecycle, directory model, host integration boundaries, and security principles.
 
 ## Initial target
 
@@ -73,21 +104,27 @@ The desktop UI technology and the exact Android userspace distribution will be c
 ### Milestone 0 — Repository and feasibility
 
 - [x] Record product goals and the no-VM architecture
-- [x] Document supported host capabilities and constraints (initial checklist; final requirements depend on the runtime baseline)
+- [x] Document host capabilities and constraints
 - [x] Define the portable runtime directory layout
 - [ ] Evaluate reuse of Waydroid components and licensing
 
 ### Milestone 1 — Host preflight
 
-- [ ] Detect CPU architecture and Linux distribution
-- [ ] Check Binder/BinderFS availability
-- [ ] Check namespaces, container tooling, and required permissions
-- [ ] Check graphics/session availability
-- [ ] Produce actionable diagnostics without changing the host
+- [x] Detect Linux platform and x86-64 architecture
+- [x] Identify Linux distribution and kernel release
+- [x] Inspect Binder support and common device paths (read-only)
+- [x] Inspect namespace handles and user namespace limit
+- [x] Inspect cgroup v2 visibility
+- [x] Detect Wayland/X11 environment variables
+- [x] Detect DRM render/card nodes
+- [x] Discover LXC commands without executing them
+- [x] Add JSON report and human-readable output
+- [x] Add unit tests and CI workflow
+- [ ] Validate on physical Linux hosts with different graphics stacks
 
 ### Milestone 2 — Android runtime proof of concept
 
-- [ ] Prepare a compatible Android userspace
+- [ ] Select and prepare a compatible Android userspace
 - [ ] Start and stop it through a controlled runtime manager
 - [ ] Verify Android system services and package manager
 - [ ] Capture diagnostic logs
@@ -118,7 +155,7 @@ The desktop UI technology and the exact Android userspace distribution will be c
 
 ## Repository layout
 
-See [source layout](src/README.md) and [test layout](tests/README.md).
+See [portable runtime architecture](docs/architecture/portable-runtime.md), [host preflight details](docs/development/host-preflight.md), [source layout](src/README.md), and [test layout](tests/README.md).
 
 ## License
 

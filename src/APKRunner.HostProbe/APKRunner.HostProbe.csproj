@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>APKRunner.HostProbe</RootNamespace>
+    <AssemblyName>APKRunner.HostProbe</AssemblyName>
+    <Description>Read-only Linux compatibility preflight for AlgoLassi APK Runner.</Description>
+  </PropertyGroup>
+</Project>

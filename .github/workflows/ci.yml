@@ -1,0 +1,36 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build, test, and run host preflight
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 LTS
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore AlgoLassiAPKRunner.sln
+
+      - name: Build
+        run: dotnet build AlgoLassiAPKRunner.sln --configuration Release --no-restore
+
+      - name: Run unit tests
+        run: dotnet test AlgoLassiAPKRunner.sln --configuration Release --no-build --logger "trx;LogFileName=hostprobe-tests.trx"
+
+      - name: Run Linux host preflight (JSON)
+        run: dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj --configuration Release --no-build -- --json

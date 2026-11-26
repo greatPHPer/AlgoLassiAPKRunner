@@ -1,16 +1,21 @@
 # Source layout
 
-The source tree is intentionally not tied to a UI framework yet. The first technical spike should establish the Linux host-probe and runtime feasibility before the desktop UI is selected.
+The first executable component is a read-only Linux host preflight CLI. It is intentionally separate from the future desktop UI and Android runtime controller.
 
-Proposed projects:
-
-```text
+\`\`\`text
 src/
-├── APKRunner.App/        # Portable desktop launcher and APK selection UI
-├── APKRunner.Core/       # Product contracts, models, orchestration abstractions
-├── APKRunner.HostProbe/  # Read-only Linux host compatibility diagnostics
-├── APKRunner.Linux/      # Linux-specific process, device, display, and filesystem integration
-└── APKRunner.Runtime/    # Android userspace provisioning and lifecycle management
-```
+└── APKRunner.HostProbe/
+    ├── Infrastructure/       # Read-only host facts and filesystem adapter
+    ├── Models/               # Versioned report/check models
+    ├── Services/             # Host compatibility probes and text formatter
+    └── Program.cs            # CLI entry point (--json / --help)
+\`\`\`
 
-Keep UI code separate from host probing and runtime control so the core diagnostics can be tested independently and reused by a future CLI.
+Planned application projects will be added after the runtime baseline is proven:
+
+- APKRunner.App — portable desktop launcher and APK selection UI.
+- APKRunner.Core — product contracts and orchestration abstractions.
+- APKRunner.Linux — Linux display, audio, input, and filesystem integration.
+- APKRunner.Runtime — Android userspace provisioning and lifecycle management.
+
+Keep UI code separate from host probing and runtime control so diagnostics can be tested independently and reused by the future launcher.
