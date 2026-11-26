@@ -4,6 +4,12 @@ A portable Linux desktop application for installing and launching Android APKs w
 
 > **Status: Milestone 1 implemented — read-only Linux host preflight CLI and unit tests added.** Local Windows validation passed: .NET 10 Release build succeeded and all 8 unit tests passed. Linux host preflight has not yet been run on a native Linux desktop. The Android userspace runtime and desktop launcher are not implemented yet.
 
+## Latest runtime proof of concept
+
+On 2026-11-26, a Waydroid-derived Android 13 x86-64 userspace was manually booted in LXC inside WSL2 and displayed through WSLg. Interactive Wayland window rendering, Android navigation, and keyboard/pointer/touch input were demonstrated. This is a development-lab milestone, not yet an APK Runner-managed portable installation. The cold-boot input setup and automated runtime lifecycle still need implementation and validation.
+
+See [WSLg Android runtime proof of concept](docs/development/wslg-android-runtime-poc.md) for the observed configuration, findings, limitations, and next steps.
+
 ## Product goal
 
 The intended user experience is deliberately simple:
