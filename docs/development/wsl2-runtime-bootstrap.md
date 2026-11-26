@@ -5,7 +5,7 @@
 ## What is automated
 
 - Explicit host preparation via the .NET prepare-host command (BinderFS, SecurityFS, Binder permissions, AppArmor).
-- Read-only system image mount and OverlayFS assembly with the persistent upper layer.
+- Read-only system image mount and OverlayFS assembly with the persistent upper layer. Each new assembly creates a fresh, empty work directory on the same filesystem as the upper layer; prior OverlayFS work directories are retained and never reused or deleted.
 - Read-only vendor image mount and bind mount of persistent Android /data.
 - Android LXC start and sys.boot_completed readiness check.
 - Setting waydroid.active_apps=Waydroid and waiting for waydroid.open_windows to become nonzero.
@@ -71,11 +71,12 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 ├── rootfs/                    # merged OverlayFS and LXC rootfs
 ├── overlay/system/
 │   ├── upper/                 # persistent system changes and keychord patch
-│   └── work-runtime/work/    # dedicated OverlayFS work directory
+│   └── work-runtime/
+│       └── session.*         # fresh workdir per assembly; retained, never reused
 └── data/                      # persistent Android /data
 ~~~
 
-The script uses work-runtime/work, the actual empty work directory validated on the development machine. Historical work-* and recovery directories are not deleted or reused.
+Each assembly allocates a new empty `work-runtime/session.*` directory for OverlayFS. OverlayFS creates internal bookkeeping entries beneath the supplied work directory, so a previously used directory is never reused. Existing historical work-* and recovery directories are not deleted or modified.
 
 All four expected mounts already active: validate and reuse. Partial mount state: stop and request manual inspection instead of guessing. Assembly failure: attempt to unmount only mounts created by that script invocation.
 
