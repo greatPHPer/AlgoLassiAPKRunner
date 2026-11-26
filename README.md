@@ -2,7 +2,7 @@
 
 A portable Linux desktop application for installing and launching Android APKs without a traditional virtual machine.
 
-> **Status: Milestone 1 implemented — read-only Linux host preflight CLI and unit tests added.** Local Windows validation passed: .NET 10 Release build succeeded and all 8 unit tests passed. Linux host preflight has not yet been run on a native Linux desktop. The Android userspace runtime and desktop launcher are not implemented yet.
+> **Status: Milestones 1–2 in progress.** The repository contains a read-only Linux host preflight and an initial .NET runtime lifecycle controller (doctor, status, start, stop, logs). The lifecycle controller is newly added and still requires local build, tests, and validation against the WSL2 Android lab before it is considered operational. The desktop launcher, APK install/launch workflow, and portable packaging are not implemented yet.
 
 ## Latest runtime proof of concept
 
@@ -71,6 +71,27 @@ dotnet test AlgoLassiAPKRunner.sln -c Release --no-build
 ```
 
 A GitHub Actions workflow is configured for pushes and pull requests. The latest workflow jobs terminated before runner assignment with no steps executed, so no GitHub-hosted build or test result is available yet. Run the commands above locally until Actions runner execution is available.
+
+## Runtime controller (initial implementation)
+
+A separate .NET 10 CLI now provides the first explicit lifecycle surface for the Android LXC container. It is intentionally conservative and does not perform host provisioning.
+
+```bash
+dotnet build AlgoLassiAPKRunner.sln -c Release
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- doctor
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- status
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- start
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- stop
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- logs --lines 100
+```
+
+doctor checks the configured LXC tools/configuration, image and persistent-data paths, BinderFS devices, SecurityFS, AppArmor kernel/service interfaces, and the optional Wayland socket. start refuses to run when a required check fails, then invokes LXC and waits for Android sys.boot_completed=1. stop requests a graceful LXC stop. status and logs are observational.
+
+The controller does not mount BinderFS/SecurityFS, start AppArmor, change permissions, disable security profiles, download images, or modify Android data. Restore host prerequisites explicitly before invoking start.
+
+Configuration can be overridden with APK_RUNNER_LXC_NAME, APK_RUNNER_LXC_CONFIG, APK_RUNNER_RUNTIME_ROOT, APK_RUNNER_SYSTEM_IMAGE, APK_RUNNER_VENDOR_IMAGE, APK_RUNNER_WAYLAND_SOCKET, APK_RUNNER_LXC_LOG, APK_RUNNER_BOOT_TIMEOUT_SECONDS, and APK_RUNNER_STOP_TIMEOUT_SECONDS. Defaults are development-lab defaults and must be reviewed on another machine; do not assume the absolute paths are portable.
+
+Validation status: the controller has been added to the solution, but no successful build or runtime test is claimed yet. Run the build and commands above on the development machine and fix any findings before treating the controller as usable.
 
 ## Portability model
 
