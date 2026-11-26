@@ -37,6 +37,9 @@ var controller = new RuntimeController(
 
 switch (command)
 {
+    case "prepare-host":
+        return PrintResult(controller.PrepareHost());
+
     case "doctor":
         var checks = controller.Doctor();
         foreach (var check in checks)
@@ -102,6 +105,7 @@ static void PrintHelp()
 
         Usage:
           APKRunner.Runtime doctor
+          APKRunner.Runtime prepare-host
           APKRunner.Runtime status
           APKRunner.Runtime start
           APKRunner.Runtime stop
@@ -110,13 +114,15 @@ static void PrintHelp()
 
         Commands:
           doctor   Read-only checks for the configured Android runtime.
+          prepare-host  Explicitly mount BinderFS/SecurityFS and start AppArmor.
           status   Show LXC state and Android boot readiness.
           start    Start LXC and wait for sys.boot_completed=1.
           stop     Gracefully stop the Android container.
           logs     Show the tail of the configured LXC log.
 
-        The controller does not install packages, mount filesystems, change
-        permissions, disable AppArmor, or download Android images.
+        prepare-host performs explicit host setup: it mounts BinderFS and
+        SecurityFS, sets Binder device permissions, and starts AppArmor.
+        It never disables AppArmor, starts Android, or downloads images.
 
         Environment overrides:
           APK_RUNNER_LXC_NAME
