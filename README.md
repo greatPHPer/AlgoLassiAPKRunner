@@ -6,6 +6,9 @@ A portable Linux desktop application for installing and launching Android APKs w
 
 ## Latest runtime proof of concept
 
+The reproducibility work is being developed on [`feature/wsl2-reproducible-bootstrap`](https://github.com/greatPHPer/AlgoLassiAPKRunner/tree/feature/wsl2-reproducible-bootstrap). It adds a read-only WSL2 runtime baseline collector and records the verified cold-boot and F-Droid milestone. See [WSL2 reproducibility baseline](docs/development/wsl2-reproducibility-baseline.md). This branch is intentionally separate from `main` until its scripts are tested on the development machine.
+
+
 On 2026-11-26, a Waydroid-derived Android 13 x86-64 userspace was manually booted in LXC inside WSL2 and displayed through WSLg. Interactive Wayland window rendering, Android navigation, and keyboard/pointer/touch input were demonstrated. This is a development-lab milestone, not yet an APK Runner-managed portable installation. The cold-boot input setup and automated runtime lifecycle still need implementation and validation.
 
 See [WSLg Android runtime proof of concept](docs/development/wslg-android-runtime-poc.md) for the observed configuration, findings, limitations, and next steps.
