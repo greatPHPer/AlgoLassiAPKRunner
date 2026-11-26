@@ -1,0 +1,7 @@
+# Keep text files identical in Windows, WSL, and Linux working trees.
+# In particular, shell scripts must remain LF so Bash can execute them directly.
+* text=auto eol=lf
+
+# Preserve conventional Windows script line endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf
