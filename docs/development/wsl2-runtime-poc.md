@@ -112,3 +112,16 @@ Do not mark desktop integration complete until all of the following pass:
 7. Validate on a native Linux Wayland host before claiming Linux desktop support.
 
 A successful WSL2 development boot must not be described as universal portability. The portable application package and its host-kernel / device prerequisites are separate concerns.
+
+### Input FIFO investigation
+
+The pinned Waydroid hardware-composer source at commit `a575cfcc12ab79a122844218f2c6df5bd208cca0` defines these Android input FIFO paths:
+
+- `/dev/input/wl_touch_events`
+- `/dev/input/wl_keyboard_events`
+- `/dev/input/wl_pointer_events`
+- `/dev/input/wl_tablet_events`
+
+The Wayland HWC creates these FIFOs when it receives the corresponding Wayland seat capabilities, then opens them for writing when forwarding events. Repeated `Failed to open pipe to InputFlinger` errors mean the expected FIFO could not be opened at event time. Check whether the FIFO exists and whether Android's input stack has a reader before treating this as a rendering failure.
+
+Source: [Waydroid wayland-hwc.h](https://github.com/waydroid/android_hardware_waydroid/blob/a575cfcc12ab79a122844218f2c6df5bd208cca0/hwcomposer/wayland-hwc.h).
