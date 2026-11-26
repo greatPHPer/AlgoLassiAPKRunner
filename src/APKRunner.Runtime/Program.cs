@@ -38,14 +38,15 @@ var controller = new RuntimeController(
 switch (command)
 {
     case "doctor":
-        foreach (var check in controller.Doctor())
+        var checks = controller.Doctor();
+        foreach (var check in checks)
         {
             var status = check.Passed ? "PASS" : check.Required ? "FAIL" : "WARN";
             Console.WriteLine($"[{status}] {check.Name}");
             Console.WriteLine($"       {check.Details}");
         }
 
-        var failed = controller.Doctor().Any(check => check.Required && !check.Passed);
+        var failed = checks.Any(check => check.Required && !check.Passed);
         Console.WriteLine();
         Console.WriteLine(failed
             ? "Runtime readiness: BLOCKED. No system changes were made."
