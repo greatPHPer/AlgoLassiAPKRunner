@@ -79,6 +79,7 @@ A separate .NET 10 CLI now provides the first explicit lifecycle surface for the
 ```bash
 dotnet build AlgoLassiAPKRunner.sln -c Release
 dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- doctor
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- prepare-host
 dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- status
 dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- start
 dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- stop
