@@ -74,7 +74,7 @@ A GitHub Actions workflow is configured for pushes and pull requests. The latest
 
 ## Runtime controller (initial implementation)
 
-A separate .NET 10 CLI now provides the first explicit lifecycle surface for the Android LXC container. It is intentionally conservative and does not perform host provisioning.
+A separate .NET 10 CLI provides an explicit lifecycle surface for the Android LXC container. Read-only inspection remains separate from the privileged, user-invoked host preparation command.
 
 ```bash
 dotnet build AlgoLassiAPKRunner.sln -c Release
@@ -86,13 +86,13 @@ dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -
 dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- logs --lines 100
 ```
 
-doctor checks the configured LXC tools/configuration, image and persistent-data paths, BinderFS devices, SecurityFS, AppArmor kernel/service interfaces, and the optional Wayland socket. start refuses to run when a required check fails, then invokes LXC and waits for Android sys.boot_completed=1. stop requests a graceful LXC stop. status and logs are observational.
+doctor checks the configured LXC tools/configuration, image and persistent-data paths, BinderFS devices, SecurityFS, AppArmor kernel/service interfaces, and the optional Wayland socket. prepare-host is an explicit privileged operation: it mounts BinderFS and SecurityFS when missing, sets Binder device permissions for this LXC configuration, checks the AppArmor kernel feature interface, and starts the AppArmor service. It never disables AppArmor or starts Android. start refuses to run when a required check fails, then invokes LXC through sudo and waits for Android sys.boot_completed=1. stop requests a graceful LXC stop through sudo. status and logs are observational.
 
-The controller does not mount BinderFS/SecurityFS, start AppArmor, change permissions, disable security profiles, download images, or modify Android data. Restore host prerequisites explicitly before invoking start.
+Host mounts are runtime state and may need preparation again after WSL restarts. The prepare-host command does not create a persistent systemd unit, download images, or modify Android data.
 
 Configuration can be overridden with APK_RUNNER_LXC_NAME, APK_RUNNER_LXC_CONFIG, APK_RUNNER_RUNTIME_ROOT, APK_RUNNER_SYSTEM_IMAGE, APK_RUNNER_VENDOR_IMAGE, APK_RUNNER_WAYLAND_SOCKET, APK_RUNNER_LXC_LOG, APK_RUNNER_BOOT_TIMEOUT_SECONDS, and APK_RUNNER_STOP_TIMEOUT_SECONDS. Defaults are development-lab defaults and must be reviewed on another machine; do not assume the absolute paths are portable.
 
-Validation status: the controller has been added to the solution, but no successful build or runtime test is claimed yet. Run the build and commands above on the development machine and fix any findings before treating the controller as usable.
+Validation status: the initial controller revision built on Windows and WSL; its eight existing host-preflight tests passed, and the WSL status command successfully queried the stopped LXC container through sudo. The explicit host-preparation operation and three new privilege regression tests are pending local validation. Do not treat the controller as release-ready until those checks and an Android cold-start test pass.
 
 ## Portability model
 
