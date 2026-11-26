@@ -157,22 +157,30 @@ public sealed class RuntimeController
             return RuntimeOperationResult.Fail("Log line count must be between 1 and 1000.");
         }
 
-        var content = _files.ReadAllText(_settings.LogPath);
-        if (content is null)
+        // LXC is started through sudo and its diagnostic log may be root-owned.
+        // Read it through sudo as well so an ordinary user's File.ReadAllText
+        // does not misreport an inaccessible file as missing.
+        var result = _commands.Run(
+            "sudo",
+            ["--", "tail", "-n", lineCount.ToString(), _settings.LogPath],
+            TimeSpan.FromSeconds(10));
+
+        if (!result.Success)
         {
             return RuntimeOperationResult.Fail(
-                "The LXC log file does not exist yet.",
+                "Could not read the LXC log file.",
                 $"Expected path: {_settings.LogPath}",
-                "Start the runtime once to create the configured LXC log.");
+                result.StandardError.Trim(),
+                result.StandardOutput.Trim());
         }
 
-        var lines = content.Split('\n');
-        var tail = lines.TakeLast(lineCount)
+        var tail = result.StandardOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.TrimEnd('\r'))
             .ToArray();
 
         return RuntimeOperationResult.Ok(
-            $"Showing the last {Math.Min(lineCount, lines.Length)} lines from {_settings.LogPath}.",
+            $"Showing the last {tail.Length} lines from {_settings.LogPath}.",
             tail);
     }
 
