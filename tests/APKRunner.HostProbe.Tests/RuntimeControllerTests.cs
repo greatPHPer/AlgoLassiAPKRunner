@@ -62,6 +62,25 @@ public sealed class RuntimeControllerTests
             commands.Calls[1].Arguments);
     }
 
+    [Fact]
+    public void Logs_ReadsRootOwnedLxcLogThroughSudo()
+    {
+        var commands = new FakeCommandRunner(
+            new CommandResult(0, "line one\nline two\n", string.Empty));
+        var controller = CreateController(commands);
+
+        var result = controller.Logs(2);
+
+        Assert.True(result.Success);
+        Assert.Contains(result.Details, detail => detail == "line one");
+        Assert.Contains(result.Details, detail => detail == "line two");
+        var call = Assert.Single(commands.Calls);
+        Assert.Equal("sudo", call.Executable);
+        Assert.Equal(
+            new[] { "--", "tail", "-n", "2", "/tmp/apkrunner-lxc.log" },
+            call.Arguments);
+    }
+
     private static RuntimeController CreateController(FakeCommandRunner commands) =>
         new(new RuntimeSettings(), commands, new FakeRuntimeFileSystem());
 
