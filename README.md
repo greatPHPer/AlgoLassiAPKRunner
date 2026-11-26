@@ -2,7 +2,7 @@
 
 A portable Linux desktop application for installing and launching Android APKs without a traditional virtual machine.
 
-> **Status: Milestone 1 implementation committed — read-only Linux host preflight CLI and unit tests added.** Build/test verification is pending because the current GitHub Actions jobs fail before a runner is assigned. The Android userspace runtime and desktop launcher are not implemented yet.
+> **Status: Milestone 1 implemented — read-only Linux host preflight CLI and unit tests added.** Local Windows validation passed: .NET 10 Release build succeeded and all 8 unit tests passed. Linux host preflight has not yet been run on a native Linux desktop. The Android userspace runtime and desktop launcher are not implemented yet.
 
 ## Product goal
 

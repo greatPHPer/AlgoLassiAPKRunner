@@ -41,6 +41,15 @@ The runtime proof of concept must perform controlled integration tests for these
 
 ## Validation status
 
+A local Windows x64 development run has verified:
+
+- `dotnet restore` succeeded.
+- `dotnet build -c Release` succeeded.
+- `dotnet test -c Release` succeeded: 8 passed, 0 failed, 0 skipped.
+
+The CLI returning `Non-Linux` / `blocked` on Windows is expected. It only confirms that the tool correctly rejects a non-Linux host. It is not evidence that a Linux system is compatible.
+
+
 The source, CLI, and unit tests are committed. The GitHub Actions workflow is configured, but the latest jobs terminate before a runner is assigned: GitHub reports an empty step list and runner ID 0. Consequently, those runs have not performed checkout, restore, build, or test. Do not interpret the red workflow status as a compiler/test failure or as a successful validation.
 
 Run the commands below on a machine with the .NET 10 SDK. A Linux x86-64 host is needed for meaningful Linux compatibility output.
