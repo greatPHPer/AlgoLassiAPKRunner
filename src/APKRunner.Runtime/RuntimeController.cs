@@ -29,7 +29,7 @@ public sealed class RuntimeController
         {
             return RuntimeOperationResult.Fail(
                 "Could not query the Android container state.",
-                "Check that lxc-info is installed and the current user can inspect the container.");
+                "The LXC query is executed through sudo. Check sudo authorization and the LXC configuration.");
         }
 
         var details = new List<string> { $"Container: {_settings.ContainerName}", $"State: {state}" };
@@ -72,7 +72,7 @@ public sealed class RuntimeController
                  "Run 'APKRunner.Runtime doctor' and restore the listed prerequisites. No host settings were changed."]);
         }
 
-        var start = _commands.Run(
+        var start = RunLxc(
             "lxc-start",
             ["-n", _settings.ContainerName, "-d", "-l", "INFO", "-o", _settings.LogPath],
             TimeSpan.FromSeconds(30));
@@ -117,7 +117,7 @@ public sealed class RuntimeController
         {
             return RuntimeOperationResult.Fail(
                 "Could not query the Android container state.",
-                "Check lxc-info availability and permissions.");
+                "The LXC query is executed through sudo. Check sudo authorization and the LXC configuration.");
         }
 
         if (state.Equals("STOPPED", StringComparison.OrdinalIgnoreCase))
@@ -125,7 +125,7 @@ public sealed class RuntimeController
             return RuntimeOperationResult.Ok("Android container is already stopped.");
         }
 
-        var stop = _commands.Run(
+        var stop = RunLxc(
             "lxc-stop",
             ["-n", _settings.ContainerName, "--timeout", _settings.StopTimeoutSeconds.ToString()],
             TimeSpan.FromSeconds(_settings.StopTimeoutSeconds + 15));
@@ -172,12 +172,30 @@ public sealed class RuntimeController
             tail);
     }
 
+    private CommandResult RunLxc(
+        string executable,
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout)
+    {
+        // LXC keeps its container metadata under /var/lib/lxc. Invoke its
+        // management commands through sudo while keeping the CLI itself
+        // running as the normal WSL user.
+        var elevatedArguments = new List<string>(arguments.Count + 2)
+        {
+            "--",
+            executable
+        };
+        elevatedArguments.AddRange(arguments);
+
+        return _commands.Run("sudo", elevatedArguments, timeout);
+    }
+
     private string? GetContainerState()
     {
-        var result = _commands.Run(
+        var result = RunLxc(
             "lxc-info",
             ["-n", _settings.ContainerName, "-sH"],
-            TimeSpan.FromSeconds(5));
+            TimeSpan.FromSeconds(8));
 
         if (!result.Success)
         {
@@ -190,10 +208,10 @@ public sealed class RuntimeController
 
     private string? GetBootProperty()
     {
-        var result = _commands.Run(
+        var result = RunLxc(
             "lxc-attach",
             ["-n", _settings.ContainerName, "--", "/system/bin/getprop", "sys.boot_completed"],
-            TimeSpan.FromSeconds(8));
+            TimeSpan.FromSeconds(10));
 
         return result.Success ? result.StandardOutput.Trim() : null;
     }
