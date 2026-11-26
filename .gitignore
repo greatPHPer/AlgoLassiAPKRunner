@@ -1,0 +1,51 @@
+# .NET build output
+**/bin/
+**/obj/
+**/publish/
+artifacts/
+TestResults/
+coverage/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE and editor state
+.vs/
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Operating system noise
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Logs and crash dumps
+*.log
+core
+core.*
+*.dmp
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Local runtime state, downloaded images, and test APKs
+.local-runtime/
+.runtime-cache/
+.apk-runner-data/
+*.apk
+*.apks
+*.aab
+
+# Temporary packaging output
+*.AppImage.tmp
+*.mount/

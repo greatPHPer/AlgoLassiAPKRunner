@@ -41,6 +41,8 @@ The application and its data should be relocatable where practical. Portability 
 
 APK Runner must perform a compatibility preflight and explain missing host capabilities clearly. It must not silently assume that it can install kernel modules or modify privileged system configuration.
 
+See [Portable runtime architecture](docs/architecture/portable-runtime.md) for the planned lifecycle, directory model, host integration boundaries, and security principles.
+
 ## Initial target
 
 The first engineering target is:
@@ -71,9 +73,9 @@ The desktop UI technology and the exact Android userspace distribution will be c
 ### Milestone 0 — Repository and feasibility
 
 - [x] Record product goals and the no-VM architecture
-- [ ] Document supported host capabilities and constraints
+- [x] Document supported host capabilities and constraints (initial checklist; final requirements depend on the runtime baseline)
+- [x] Define the portable runtime directory layout
 - [ ] Evaluate reuse of Waydroid components and licensing
-- [ ] Define the portable runtime directory layout
 
 ### Milestone 1 — Host preflight
 
@@ -113,6 +115,10 @@ The desktop UI technology and the exact Android userspace distribution will be c
 - Keep privileged operations small, explicit, and auditable.
 - Respect upstream licenses and retain notices for all redistributed components.
 - Make runtime failures diagnosable from logs.
+
+## Repository layout
+
+See [source layout](src/README.md) and [test layout](tests/README.md).
 
 ## License
 
