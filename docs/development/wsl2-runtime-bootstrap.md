@@ -1,0 +1,96 @@
+# WSL2 runtime bootstrap (experimental)
+
+**Status: validated on one Windows 11 + WSL2 + WSLg development machine on 2026-11-26. Not a portable release or a clean-machine installation claim.**
+
+## What is automated
+
+- Explicit host preparation via the .NET prepare-host command (BinderFS, SecurityFS, Binder permissions, AppArmor).
+- Read-only system image mount and OverlayFS assembly with the persistent upper layer.
+- Read-only vendor image mount and bind mount of persistent Android /data.
+- Android LXC start and sys.boot_completed readiness check.
+- Setting waydroid.active_apps=Waydroid and waiting for waydroid.open_windows to become nonzero.
+- Graceful stop and optional unmount without deleting persistent files.
+
+These scripts do not download images, create the custom WSL kernel, install LXC, or generate/replace the machine-specific LXC config.
+
+## Development-machine requirements
+
+Windows 11 x64, WSL2, WSLg, Ubuntu with systemd, custom WSL2 kernel with Binder IPC/BinderFS, cgroup v2, AppArmor, LXC 6.0.6, .NET 10 SDK, and the Waydroid-derived LineageOS 20 / Android 13 x86-64 system/vendor images.
+
+This is one known-good development configuration, not a general support specification.
+
+## Image inputs
+
+Defaults:
+
+~~~bash
+/mnt/c/APKRunnerImages/system.img
+/mnt/c/APKRunnerImages/vendor.img
+~~~
+
+Override with APK_RUNNER_SYSTEM_IMAGE and APK_RUNNER_VENDOR_IMAGE. Image checksums and observed build metadata are in config/runtime-manifest.example.json. The manifest does not establish image provenance or redistribution rights. The original download URL and complete license review remain pending. Images are intentionally excluded from Git.
+
+## Run
+
+From the repository root inside an interactive WSLg Ubuntu session:
+
+~~~bash
+bash scripts/wsl2/start-runtime.sh
+~~~
+
+The script verifies the WSLg socket and LXC bind entry, prepares the host, assembles filesystems, starts Android, sets waydroid.active_apps=Waydroid, and waits for waydroid.open_windows.
+
+Stop while retaining mounts:
+
+~~~bash
+bash scripts/wsl2/stop-runtime.sh
+~~~
+
+Release mounts after Android is stopped:
+
+~~~bash
+bash scripts/wsl2/unmount-runtime.sh
+~~~
+
+Unmounting releases mountpoints only. It does not delete images, OverlayFS upper/work directories, or Android data.
+
+Useful diagnostics:
+
+~~~bash
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- doctor
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- status
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- logs --lines 150
+bash scripts/wsl2/collect-runtime-baseline.sh
+~~~
+
+## Runtime directory
+
+~~~text
+~/apkrunner-runtime/
+├── mounts/system-lower/       # read-only loop mount of system.img
+├── rootfs/                    # merged OverlayFS and LXC rootfs
+├── overlay/system/
+│   ├── upper/                 # persistent system changes and keychord patch
+│   └── work-runtime/work/    # dedicated OverlayFS work directory
+└── data/                      # persistent Android /data
+~~~
+
+The script uses work-runtime/work, the actual empty work directory validated on the development machine. Historical work-* and recovery directories are not deleted or reused.
+
+All four expected mounts already active: validate and reuse. Partial mount state: stop and request manual inspection instead of guessing. Assembly failure: attempt to unmount only mounts created by that script invocation.
+
+After WSL shutdown, active mounts are gone but image files, overlay data and Android /data remain. Run start-runtime.sh in a new WSLg session.
+
+## Remaining work and limits
+
+- Not tested on a clean WSL distribution or another computer.
+- Kernel build/install and LXC installation are not automated.
+- LXC configuration remains machine-specific; the script validates the WSLg bind entry but does not overwrite config.
+- Image download URL, exact source commit and license/redistribution terms are pending.
+- No independent per-APK desktop windows.
+- Current input baseline has keyboard/pointer FIFOs; touch and tablet FIFOs were absent.
+- ANGLE + SwiftShader software rendering; hardware GPU acceleration is not claimed.
+- Repeated Unsupported config key lxc.seccomp messages remain under investigation.
+- APK install, package metadata, activity resolution and launch workflow are not implemented here.
+
+Do not advertise a general portable release until provisioning, configuration templating, image provenance, cold-start automation and second-machine validation are complete.
