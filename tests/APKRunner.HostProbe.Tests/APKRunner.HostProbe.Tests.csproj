@@ -16,5 +16,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\APKRunner.HostProbe\APKRunner.HostProbe.csproj" />
+    <ProjectReference Include="..\..\src\APKRunner.Runtime\APKRunner.Runtime.csproj" />
   </ItemGroup>
 </Project>
