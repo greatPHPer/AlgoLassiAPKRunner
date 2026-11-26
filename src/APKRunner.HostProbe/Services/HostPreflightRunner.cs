@@ -363,7 +363,7 @@ public sealed class HostPreflightRunner
 
     private string? FindExecutable(string executable, string searchPath)
     {
-        foreach (var directory in searchPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var directory in searchPath.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (_system.PathExists(Path.Combine(directory, executable)))
             {

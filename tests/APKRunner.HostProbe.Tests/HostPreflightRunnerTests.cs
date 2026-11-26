@@ -26,7 +26,7 @@ public sealed class HostPreflightRunnerTests
         system.ExistingPaths.Remove("/dev/binder");
         system.ExistingPaths.Remove("/dev/hwbinder");
         system.ExistingPaths.Remove("/dev/vndbinder");
-        system.TextFiles["/proc/filesystems"] = "nodev\\tsysfs\\nnodev\\tbinder\\n";
+        system.TextFiles["/proc/filesystems"] = "nodev\tsysfs\nnodev\tbinder\n";
 
         var report = new HostPreflightRunner(system).Run();
         var binderCheck = Assert.Single(report.Checks, check => check.Id == "android.binder");
@@ -122,7 +122,7 @@ public sealed class HostPreflightRunnerTests
             VERSION_ID="26.04"
             """;
         system.TextFiles["/proc/sys/kernel/osrelease"] = "6.16.0-test";
-        system.TextFiles["/proc/filesystems"] = "nodev\\tsysfs\\nnodev\\tbinder\\n";
+        system.TextFiles["/proc/filesystems"] = "nodev\tsysfs\nnodev\tbinder\n";
         system.TextFiles["/proc/sys/user/max_user_namespaces"] = "15000";
         system.TextFiles["/sys/fs/cgroup/cgroup.controllers"] = "cpuset cpu io memory pids";
         
