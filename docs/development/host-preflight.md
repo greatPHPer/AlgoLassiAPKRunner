@@ -45,13 +45,13 @@ Build and run with the .NET 10 SDK:
 
 \`\`\`bash
 dotnet build AlgoLassiAPKRunner.sln -c Release
-dotnet run --project src/APKRunner.HostProbe -c Release
+dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release
 \`\`\`
 
 Machine-readable output:
 
 \`\`\`bash
-dotnet run --project src/APKRunner.HostProbe -c Release -- --json
+dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release -- --json
 \`\`\`
 
 The JSON document uses schema version 1. Each check contains a stable ID, name, status, summary, evidence, required-for-MVP flag, and recommendation.

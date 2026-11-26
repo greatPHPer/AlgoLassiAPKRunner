@@ -1,3 +1,4 @@
+using Xunit;
 using APKRunner.HostProbe.Models;
 using APKRunner.HostProbe.Services;
 using APKRunner.HostProbe.Tests.Fakes;
@@ -79,6 +80,20 @@ public sealed class HostPreflightRunnerTests
     }
 
     [Fact]
+    public void ExplicitlyDisabledUnprivilegedUserNamespaces_ProducesWarning()
+    {
+        var system = CreateReadySystem();
+        system.TextFiles["/proc/sys/kernel/unprivileged_userns_clone"] = "0";
+
+        var report = new HostPreflightRunner(system).Run();
+        var namespaceCheck = Assert.Single(report.Checks, check => check.Id == "container.namespaces");
+
+        Assert.Equal(CheckStatus.Warning, namespaceCheck.Status);
+        Assert.Contains("disabled", namespaceCheck.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(ReadinessStatus.NeedsAttention, report.Readiness);
+    }
+
+    [Fact]
     public void MissingDisplayAndGpu_DoNotBlockHostPreflight()
     {
         var system = CreateReadySystem();
@@ -124,6 +139,7 @@ public sealed class HostPreflightRunnerTests
         system.TextFiles["/proc/sys/kernel/osrelease"] = "6.16.0-test";
         system.TextFiles["/proc/filesystems"] = "nodev\tsysfs\nnodev\tbinder\n";
         system.TextFiles["/proc/sys/user/max_user_namespaces"] = "15000";
+        system.TextFiles["/proc/sys/kernel/unprivileged_userns_clone"] = "1";
         system.TextFiles["/sys/fs/cgroup/cgroup.controllers"] = "cpuset cpu io memory pids";
         
         foreach (var name in new[] { "user", "mnt", "pid", "net", "ipc", "uts" })

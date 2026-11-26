@@ -171,8 +171,8 @@ public sealed class HostPreflightRunner
                 "android.binder",
                 "Android Binder IPC",
                 CheckStatus.Pass,
-                "Binder device nodes for the common Android contexts are visible.",
-                "binder, hwbinder, and vndbinder device paths were found. Device access permissions were not tested.",
+                "Binder paths for the common Android contexts are visible.",
+                "binder, hwbinder, and vndbinder paths were found. Device type and access permissions were not tested.",
                 false,
                 "The runtime spike must still verify that the selected Android userspace can open and use these devices.");
         }
@@ -200,27 +200,33 @@ public sealed class HostPreflightRunner
         var maxUserNamespacesText = _system.ReadAllText("/proc/sys/user/max_user_namespaces")?.Trim();
         var hasPositiveUserNamespaceLimit = int.TryParse(maxUserNamespacesText, out var maxUserNamespaces)
             && maxUserNamespaces > 0;
+        var unprivilegedUserNamespacesText = _system.ReadAllText("/proc/sys/kernel/unprivileged_userns_clone")?.Trim();
+        var unprivilegedUserNamespacesDisabled = unprivilegedUserNamespacesText == "0";
 
-        if (visibleNamespaces.Length == RequiredNamespaces.Length && hasPositiveUserNamespaceLimit)
+        if (visibleNamespaces.Length == RequiredNamespaces.Length
+            && hasPositiveUserNamespaceLimit
+            && !unprivilegedUserNamespacesDisabled)
         {
             return new HostCheck(
                 "container.namespaces",
                 "Linux namespaces",
                 CheckStatus.Pass,
-                "The current process exposes the expected namespace handles and a positive user-namespace limit.",
-                $"Visible namespace handles: {string.Join(", ", visibleNamespaces)}. max_user_namespaces={maxUserNamespaces}.",
+                "The current process exposes the expected namespace handles, a positive user-namespace limit, and no explicit unprivileged-user-namespace disable flag.",
+                $"Visible namespace handles: {string.Join(", ", visibleNamespaces)}. max_user_namespaces={maxUserNamespaces}; unprivileged_userns_clone={unprivilegedUserNamespacesText ?? "not exposed"}.",
                 false,
                 "Actual namespace creation and container startup will be validated in the runtime proof of concept.");
         }
 
         var missing = RequiredNamespaces.Except(visibleNamespaces).ToArray();
-        var evidence = $"Visible namespace handles: {(visibleNamespaces.Length == 0 ? "none" : string.Join(", ", visibleNamespaces))}; missing: {(missing.Length == 0 ? "none" : string.Join(", ", missing))}; max_user_namespaces={maxUserNamespacesText ?? "not exposed"}.";
+        var evidence = $"Visible namespace handles: {(visibleNamespaces.Length == 0 ? "none" : string.Join(", ", visibleNamespaces))}; missing: {(missing.Length == 0 ? "none" : string.Join(", ", missing))}; max_user_namespaces={maxUserNamespacesText ?? "not exposed"}; unprivileged_userns_clone={unprivilegedUserNamespacesText ?? "not exposed"}.";
 
         return new HostCheck(
             "container.namespaces",
             "Linux namespaces",
             CheckStatus.Warning,
-            "Namespace availability is incomplete or could not be confirmed.",
+            unprivilegedUserNamespacesDisabled
+                ? "Unprivileged user namespace creation is explicitly disabled by the host setting."
+                : "Namespace availability is incomplete or could not be confirmed.",
             evidence,
             false,
             "Check whether the selected container strategy can create the required user, mount, PID, network, IPC, and UTS namespaces. This preflight does not attempt namespace creation.");

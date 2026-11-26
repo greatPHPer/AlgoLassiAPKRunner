@@ -40,13 +40,13 @@ Requirements: .NET 10 SDK and a Linux host for meaningful Linux compatibility re
 
 \`\`\`bash
 dotnet build AlgoLassiAPKRunner.sln -c Release
-dotnet run --project src/APKRunner.HostProbe -c Release
+dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release
 \`\`\`
 
 Machine-readable JSON:
 
 \`\`\`bash
-dotnet run --project src/APKRunner.HostProbe -c Release -- --json
+dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release -- --json
 \`\`\`
 
 Current checks include Linux/x86-64 target detection, distribution and kernel identification, Binder visibility, namespace handles and user-namespace limit, cgroup v2 visibility, Wayland/X11 session environment, DRM nodes, and LXC command discovery.
