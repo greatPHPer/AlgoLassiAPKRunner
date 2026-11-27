@@ -1,21 +1,14 @@
 # Source layout
 
-The first executable component is a read-only Linux host preflight CLI. It is intentionally separate from the future desktop UI and Android runtime controller.
+The solution contains three executable/application layers:
 
-```text
+~~~text
 src/
-└── APKRunner.HostProbe/
-    ├── Infrastructure/       # Read-only host facts and filesystem adapter
-    ├── Models/               # Versioned report/check models
-    ├── Services/             # Host compatibility probes and text formatter
-    └── Program.cs            # CLI entry point (--json / --help)
-```
+├── APKRunner.HostProbe/       # Read-only Linux host compatibility report
+├── APKRunner.Runtime/         # Android LXC lifecycle and host preparation
+└── APKRunner.Desktop/         # Ubuntu/WSLg APK picker and launcher UI
+~~~
 
-Planned application projects will be added after the runtime baseline is proven:
+The desktop application is built with Avalonia for Linux. It selects one APK through the desktop file picker, reads the package identifier from AndroidManifest.xml (text or binary XML), streams the APK to Android Package Manager through LXC standard input, then invokes the existing launcher helper.
 
-- APKRunner.App — portable desktop launcher and APK selection UI.
-- APKRunner.Core — product contracts and orchestration abstractions.
-- APKRunner.Linux — Linux display, audio, input, and filesystem integration.
-- APKRunner.Runtime — Android userspace provisioning and lifecycle management.
-
-Keep UI code separate from host probing and runtime control so diagnostics can be tested independently and reused by the future launcher.
+Keep UI code separate from host probing and runtime control so diagnostics and runtime operations remain testable without opening a desktop window.
