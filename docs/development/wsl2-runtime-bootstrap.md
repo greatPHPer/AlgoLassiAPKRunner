@@ -11,7 +11,7 @@
 - Setting waydroid.active_apps=Waydroid and waiting for waydroid.open_windows to become nonzero.
 - Graceful stop and optional unmount without deleting persistent files.
 
-These scripts do not download images, create the custom WSL kernel, install LXC, or generate/replace the machine-specific LXC config.
+These scripts do not download images, create the custom WSL kernel, or install LXC. A parameterized LXC config template and a non-overwriting preview renderer are provided, but the renderer does not replace an existing machine config.
 
 ## First-time Ubuntu prerequisite check
 
@@ -132,7 +132,7 @@ After WSL shutdown, active mounts are gone but image files, overlay data and And
 
 - Not tested on a clean WSL distribution or another computer.
 - Kernel build/install and LXC installation are not automated.
-- LXC configuration remains machine-specific; the script validates the WSLg bind entry but does not overwrite config.
+- LXC configuration is based on a captured WSL2 template; it still needs comparison with the target host's included default config and is never automatically overwritten.
 - Image download URL, exact source commit and license/redistribution terms are pending.
 - No independent per-APK desktop windows.
 - Current input baseline has keyboard/pointer FIFOs; touch and tablet FIFOs were absent.
