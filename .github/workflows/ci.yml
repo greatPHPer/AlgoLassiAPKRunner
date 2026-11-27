@@ -2,7 +2,7 @@ name: Build and test
 
 on:
   push:
-    branches: [main, feature/wsl2-reproducible-bootstrap]
+    branches: [main, feature/wsl2-reproducible-bootstrap, feature/ubuntu-apk-picker-ui]
   pull_request:
   workflow_dispatch:
 
