@@ -83,6 +83,39 @@ python3 scripts/wsl2/compare-lxc-config.py \
 
 Review the generated content before creating any config for a new container. The template includes the capabilities and device access from the known-good development setup; it is a WSL2-specific compatibility baseline, not a generic least-privilege LXC profile.
 
+### App-only desktop mode (experimental)
+
+The default startup remains the validated full Android UI. To try individual APK windows, first enable Waydroid's persistent multi-window property while Android is running:
+
+~~~bash
+bash scripts/wsl2/configure-window-mode.sh app-only
+~~~
+
+Then restart Android without requesting the Android launcher:
+
+~~~bash
+bash scripts/wsl2/stop-runtime.sh
+APK_RUNNER_DESKTOP_MODE=app-only bash scripts/wsl2/start-runtime.sh
+~~~
+
+Launch an already-installed app by its Android package name:
+
+~~~bash
+bash scripts/wsl2/launch-apk.sh org.fdroid.fdroid
+~~~
+
+The F-Droid package above is the existing development-machine test app. The launch helper resolves the package's MAIN/LAUNCHER activity, sets Waydroid's active-package property, applies the same global immersive policy as Waydroid's own app manager, launches the activity, and waits for the app window to register. App-only mode is experimental until this exact workflow is validated on the current WSLg/LXC image. The Android runtime remains running in the background; only the full Android launcher window is suppressed.
+
+Return to the full Android UI:
+
+~~~bash
+bash scripts/wsl2/configure-window-mode.sh full-ui
+bash scripts/wsl2/stop-runtime.sh
+bash scripts/wsl2/start-runtime.sh
+~~~
+
+Changing the persistent property does not restart the live container. The stop/start is required to let the compositor adopt the selected window mode. The scripts do not uninstall apps or erase Android data.
+
 ## Product goal
 
 1. Launch APK Runner.
