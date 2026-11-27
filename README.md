@@ -68,7 +68,15 @@ python3 scripts/wsl2/render-lxc-config.py \
   --output /tmp/apkrunner-android.config
 ~~~
 
-The renderer is preview-only by default and never overwrites an existing file. Review the generated content and compare it with the existing /var/lib/lxc/apkrunner-android/config before any write. The template includes the capabilities and device access from the known-good development setup; it is a WSL2-specific compatibility baseline, not a generic least-privilege LXC profile.
+The renderer is preview-only by default and never overwrites an existing file. Compare its output with the current LXC config while ignoring comments and blank lines:
+
+~~~bash
+python3 scripts/wsl2/compare-lxc-config.py \\
+  /tmp/apkrunner-lxc-config-preview \\
+  /var/lib/lxc/apkrunner-android/config
+~~~
+
+Review the generated content before creating any config for a new container. The template includes the capabilities and device access from the known-good development setup; it is a WSL2-specific compatibility baseline, not a generic least-privilege LXC profile.
 
 ## Product goal
 
