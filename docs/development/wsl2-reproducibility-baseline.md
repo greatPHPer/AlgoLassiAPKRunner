@@ -100,6 +100,8 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 - [ ] Apply the init overlay patch idempotently and verify its source hash.
 - [x] Add start, stop, status, logs, and doctor commands.
 - [x] Verify automated cold start on the development machine from a stopped container and unmounted filesystems (2026-11-27).
+- [x] Add a read-only collector for the active WSL kernel, source revision/config, and configured kernel/modules artifact hashes.
+- [ ] Pin the exact custom WSL kernel source revision/config and automate a reproducible kernel + modules VHDX build.
 - [ ] Prove a clean WSL distribution can reproduce the runtime from documented inputs.
 
 ### Stage 3 — APK Runner-owned runtime and APK workflow
