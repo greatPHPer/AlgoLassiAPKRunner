@@ -59,6 +59,6 @@ fi
 echo "========== APP-ONLY DESKTOP MODE =========="
 MULTI_WINDOWS="$(sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop persist.waydroid.multi_windows 2>/dev/null || true)"
 [[ "$MULTI_WINDOWS" == "true" ]] ||
-    die "App-only mode requires persist.waydroid.multi_windows=true. Run scripts/wsl2/enable-app-windows.sh while Android is running, stop Android, then restart in app-only mode."
+    die "App-only mode requires persist.waydroid.multi_windows=true. Run scripts/wsl2/configure-window-mode.sh app-only while Android is running, stop Android, then restart in app-only mode."
 echo "Android runtime ready without opening the Waydroid launcher."
 echo "Launch an installed package with: bash scripts/wsl2/launch-app.sh <package.name>"
