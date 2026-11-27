@@ -90,9 +90,9 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 ### Stage 2 — Rebuild the WSL2 development environment
 
 - [x] Add first-pass read-only Windows and Ubuntu/WSL2 prerequisite checks, plus opt-in Ubuntu package installation.
-- [ ] Run the new checks on the development machine and validate all package names/versions before treating them as supported.
-- [ ] Validate the first-pass Windows/Ubuntu WSL2 host preflight on the development machine.
-- [ ] Add explicit, opt-in host preparation for BinderFS and securityfs.
+- [x] Run the first-pass Windows and Ubuntu checks on the development machine; review found and corrected a Windows WSL-list parsing bug.
+- [ ] Re-run the corrected Windows preflight and verify the package list on the development machine.
+- [x] Add explicit, opt-in host preparation for BinderFS and securityfs (implemented by the prepare-host command).
 - [ ] Pin and provision a compatible LXC version (the base apt installer intentionally does not install or replace LXC).
 - [x] Add a parameterized LXC configuration template and non-overwriting preview renderer.
 - [ ] Validate the rendered config against the development config and /etc/lxc/default.conf before enabling writes.
