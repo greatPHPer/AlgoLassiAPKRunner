@@ -6,7 +6,7 @@ set -Eeuo pipefail
 CONTAINER_NAME="${APK_RUNNER_LXC_NAME:-apkrunner-android}"
 APK_FILE="${1:-}"
 
-die() { printf 'ERROR: %s\\n' "$*" >&2; exit 1; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [[ -n "$APK_FILE" ]] || die "Usage: bash scripts/wsl2/install-apk.sh <path-to.apk>"
 [[ -f "$APK_FILE" && -r "$APK_FILE" ]] || die "APK file is missing or unreadable: $APK_FILE"
@@ -31,13 +31,13 @@ echo "No temporary copy is created inside the Android container."
 SESSION_OUTPUT="$(
     sudo -n lxc-attach -n "$CONTAINER_NAME" -- /system/bin/pm install-create -r 2>&1
 )" || {
-    printf '%s\\n' "$SESSION_OUTPUT" >&2
+    printf '%s\n' "$SESSION_OUTPUT" >&2
     die "Android Package Manager could not create an install session."
 }
 
-SESSION_ID="$(sed -nE 's/^Success: created install session \\[([0-9]+)\\]$/\\1/p' <<< "$SESSION_OUTPUT" | tail -n 1)"
+SESSION_ID="$(sed -nE 's/^Success: created install session \[([0-9]+)\]$/\1/p' <<< "$SESSION_OUTPUT" | tail -n 1)"
 [[ "$SESSION_ID" =~ ^[0-9]+$ ]] || {
-    printf '%s\\n' "$SESSION_OUTPUT" >&2
+    printf '%s\n' "$SESSION_OUTPUT" >&2
     die "Could not read the Android install session ID."
 }
 
