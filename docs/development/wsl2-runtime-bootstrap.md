@@ -40,20 +40,20 @@ The package installer uses sudo/apt and is explicitly opt-in. It installs base U
 The captured working LXC directives are represented by config/lxc/apkrunner-android.conf.in. Preview the generated config with paths for the current WSL distribution:
 
 ~~~bash
-python3 scripts/wsl2/render-lxc-config.py \\
-  --container-name apkrunner-android \\
-  --runtime-root "$HOME/apkrunner-runtime" \\
-  --wslg-runtime-dir /mnt/wslg/runtime-dir \\
+python3 scripts/wsl2/render-lxc-config.py \
+  --container-name apkrunner-android \
+  --runtime-root "$HOME/apkrunner-runtime" \
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \
   --output /tmp/apkrunner-android.config
 ~~~
 
 The renderer defaults to preview mode. It refuses to overwrite an existing destination, and --write must be supplied explicitly to create a new file. For a new LXC container, after reviewing the generated content, an administrator can create the target config with:
 
 ~~~bash
-sudo python3 scripts/wsl2/render-lxc-config.py \\
-  --container-name apkrunner-android \\
-  --runtime-root "$HOME/apkrunner-runtime" \\
-  --wslg-runtime-dir /mnt/wslg/runtime-dir \\
+sudo python3 scripts/wsl2/render-lxc-config.py \
+  --container-name apkrunner-android \
+  --runtime-root "$HOME/apkrunner-runtime" \
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \
   --write
 ~~~
 
