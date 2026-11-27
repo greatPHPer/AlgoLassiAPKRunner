@@ -47,7 +47,11 @@ python3 scripts/wsl2/render-lxc-config.py \
   --output /tmp/apkrunner-android.config
 ~~~
 
-The renderer defaults to preview mode. It refuses to overwrite an existing destination, and --write must be supplied explicitly to create a new file. For a new LXC container, after reviewing the generated content, an administrator can create the target config with:
+The renderer defaults to preview mode. It refuses to overwrite an existing destination, and --write must be supplied explicitly to create a new file. To compare its output with the current config while ignoring comments and blank lines (but preserving directive order and duplicates), use:
+
+~~~bash
+python3 scripts/wsl2/compare-lxc-config.py /tmp/apkrunner-lxc-config-preview /var/lib/lxc/apkrunner-android/config
+~~~ For a new LXC container, after reviewing the generated content, an administrator can create the target config with:
 
 ~~~bash
 sudo python3 scripts/wsl2/render-lxc-config.py \
@@ -137,7 +141,7 @@ After WSL shutdown, active mounts are gone but image files, overlay data and And
 - No independent per-APK desktop windows.
 - Current input baseline has keyboard/pointer FIFOs; touch and tablet FIFOs were absent.
 - ANGLE + SwiftShader software rendering; hardware GPU acceleration is not claimed.
-- Repeated Unsupported config key lxc.seccomp messages remain under investigation.
+- The prior Unsupported config key lxc.seccomp warning needs its exact source located; the baseline grep currently finds only lxc.seccomp.profile in the packaged common.conf. Those are not the same key. The AppArmor service and SecurityFS are not necessarily active immediately after a fresh WSL start; start-runtime.sh calls prepare-host to restore them before starting Android.
 - APK install, package metadata, activity resolution and launch workflow are not implemented here.
 
 Do not advertise a general portable release until provisioning, configuration templating, image provenance, cold-start automation and second-machine validation are complete.
