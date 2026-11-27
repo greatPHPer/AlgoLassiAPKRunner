@@ -33,7 +33,31 @@ To install the listed Ubuntu apt packages after reviewing the report:
 bash scripts/wsl2/provision-ubuntu.sh --install
 ~~~
 
-The package installer uses sudo/apt and is explicitly opt-in. It installs base Ubuntu tools and AppArmor utilities, but intentionally leaves LXC out until a supported version is pinned against the 6.0.6 development baseline. It does not modify Windows features, `/etc/wsl.conf`, the running kernel, AppArmor policy, or the LXC config; it does not download Android images or touch Android data. It installs .NET 10 only if a .NET 10 apt package is already available from the distribution's configured package sources. If not, install the SDK using Microsoft's official Ubuntu instructions. Kernel and LXC configuration provisioning remain separate and must be based on the captured working baseline.
+The package installer uses sudo/apt and is explicitly opt-in. It installs base Ubuntu tools, but intentionally leaves LXC out until a supported version is pinned against the 6.0.6 development baseline. It does not modify Windows features, `/etc/wsl.conf`, the running kernel, AppArmor policy, or the LXC config; it does not download Android images or touch Android data. It installs .NET 10 only if a .NET 10 apt package is already available from the distribution's configured package sources. If not, install the SDK using Microsoft's official Ubuntu instructions. Kernel and LXC configuration provisioning remain separate and must be based on the captured working baseline.
+
+## Parameterized LXC configuration
+
+The captured working LXC directives are represented by config/lxc/apkrunner-android.conf.in. Preview the generated config with paths for the current WSL distribution:
+
+~~~bash
+python3 scripts/wsl2/render-lxc-config.py \\
+  --container-name apkrunner-android \\
+  --runtime-root "$HOME/apkrunner-runtime" \\
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \\
+  --output /tmp/apkrunner-android.config
+~~~
+
+The renderer defaults to preview mode. It refuses to overwrite an existing destination, and --write must be supplied explicitly to create a new file. For a new LXC container, after reviewing the generated content, an administrator can create the target config with:
+
+~~~bash
+sudo python3 scripts/wsl2/render-lxc-config.py \\
+  --container-name apkrunner-android \\
+  --runtime-root "$HOME/apkrunner-runtime" \\
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \\
+  --write
+~~~
+
+Do not run the write command over the existing development config. If a config already exists and differs from the template output, the renderer stops and asks for manual review. The template preserves the known-good development container's capabilities, cgroup device allowlist, Binder mounts, input tmpfs, and WSLg bind. Because it retains broad capabilities including sys_admin and net_admin, treat it as a compatibility baseline for the recorded WSL2 environment, not as a least-privilege profile or a general-purpose Linux configuration. The referenced /etc/lxc/default.conf is supplied by the LXC package and must exist on the target host.
 
 ## Development-machine requirements
 
