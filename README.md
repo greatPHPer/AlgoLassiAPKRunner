@@ -56,6 +56,20 @@ bash scripts/wsl2/provision-ubuntu.sh --install
 
 The install mode uses apt and sudo for base tools. It deliberately does not install or replace LXC: that version must be pinned separately against the 6.0.6 development baseline. It also does not edit Windows/WSL settings, replace the kernel, generate an LXC config, download Android images, or start/stop the Android container. .NET 10 is installed only when an apt source already configured on the distribution provides `dotnet-sdk-10.0`; otherwise follow the official Microsoft installation instructions. These first-pass checks are not yet a clean-machine compatibility certification.
 
+### Parameterized LXC configuration preview
+
+The WSL2 configuration template is based on the captured working container directives. Preview it without changing the current LXC config:
+
+~~~bash
+python3 scripts/wsl2/render-lxc-config.py \\
+  --container-name apkrunner-android \\
+  --runtime-root "$HOME/apkrunner-runtime" \\
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \\
+  --output /tmp/apkrunner-android.config
+~~~
+
+The renderer is preview-only by default and never overwrites an existing file. Review the generated content and compare it with the existing /var/lib/lxc/apkrunner-android/config before any write. The template includes the capabilities and device access from the known-good development setup; it is a WSL2-specific compatibility baseline, not a generic least-privilege LXC profile.
+
 ## Product goal
 
 1. Launch APK Runner.
