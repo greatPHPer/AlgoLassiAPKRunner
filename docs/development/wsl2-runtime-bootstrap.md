@@ -50,7 +50,14 @@ python3 scripts/wsl2/render-lxc-config.py \
 The renderer defaults to preview mode. It refuses to overwrite an existing destination, and --write must be supplied explicitly to create a new file. To compare its output with the current config while ignoring comments and blank lines (but preserving directive order and duplicates), use:
 
 ~~~bash
-python3 scripts/wsl2/compare-lxc-config.py /tmp/apkrunner-lxc-config-preview /var/lib/lxc/apkrunner-android/config
+RENDERED="/tmp/apkrunner-lxc-config-preview-$$"
+python3 scripts/wsl2/render-lxc-config.py \
+  --container-name apkrunner-android \
+  --runtime-root "$HOME/apkrunner-runtime" \
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \
+  --output "$RENDERED" --write
+python3 scripts/wsl2/compare-lxc-config.py \
+  "$RENDERED" /var/lib/lxc/apkrunner-android/config
 ~~~ For a new LXC container, after reviewing the generated content, an administrator can create the target config with:
 
 ~~~bash
