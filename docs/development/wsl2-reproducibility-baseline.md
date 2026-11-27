@@ -91,10 +91,9 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 
 - [x] Add first-pass read-only Windows and Ubuntu/WSL2 prerequisite checks, plus opt-in Ubuntu package installation.
 - [ ] Run the new checks on the development machine and validate all package names/versions before treating them as supported.
-
-
-- [ ] Add a WSL2 host preflight with clear supported/unsupported outcomes.
+- [ ] Validate the first-pass Windows/Ubuntu WSL2 host preflight on the development machine.
 - [ ] Add explicit, opt-in host preparation for BinderFS and securityfs.
+- [ ] Pin and provision a compatible LXC version (the base apt installer intentionally does not install or replace LXC).
 - [ ] Create LXC configuration from a parameterized template.
 - [ ] Apply the init overlay patch idempotently and verify its source hash.
 - [ ] Add start, stop, status, logs, and doctor commands.
