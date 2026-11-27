@@ -54,7 +54,7 @@ After reviewing the report, optionally install the supported Ubuntu packages:
 bash scripts/wsl2/provision-ubuntu.sh --install
 ~~~
 
-The install mode uses apt and sudo for base tools. It deliberately does not install or replace LXC: that version must be pinned separately against the 6.0.6 development baseline. It also does not edit Windows/WSL settings, replace the kernel, generate an LXC config, download Android images, or start/stop the Android container. .NET 10 is installed only when an apt source already configured on the distribution provides `dotnet-sdk-10.0`; otherwise follow the official Microsoft installation instructions. These first-pass checks are not yet a clean-machine compatibility certification.
+The install mode uses apt and sudo for base tools and installs the configured Ubuntu LXC candidate only when its upstream version matches the pinned 6.0.6 development baseline. It refuses to replace a different LXC version automatically. It does not edit Windows/WSL settings, replace the kernel, generate an LXC config, download Android images, or start/stop the Android container. .NET 10 is installed only when an apt source already configured on the distribution provides `dotnet-sdk-10.0`; otherwise follow the official Microsoft installation instructions. These first-pass checks are not yet a clean-machine compatibility certification.
 
 ### Parameterized LXC configuration preview
 
