@@ -37,7 +37,9 @@ jobs:
 
       - name: Validate WSL2 bootstrap scripts
         run: |
-          bash -n scripts/wsl2/*.sh
+          for script in scripts/wsl2/*.sh; do
+            bash -n "$script"
+          done
           python3 -m py_compile scripts/wsl2/*.py tests/wsl2/*.py
 
       - name: Run Linux host preflight (JSON)
