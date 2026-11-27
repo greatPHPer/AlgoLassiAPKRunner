@@ -75,7 +75,7 @@ else
 fi
 
 section "KERNEL SOURCE CHECKOUT"
-if [[ -d "$KERNEL_SOURCE/.git" ]] && git -C "$KERNEL_SOURCE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [[ -d "$KERNEL_SOURCE" ]] && git -C "$KERNEL_SOURCE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     printf 'Source directory: found (path intentionally not printed)\n'
     printf 'Git commit: %s\n' "$(git -C "$KERNEL_SOURCE" rev-parse HEAD)"
     printf 'Git description: %s\n' "$(git -C "$KERNEL_SOURCE" describe --tags --always --dirty 2>/dev/null || printf 'unavailable')"
