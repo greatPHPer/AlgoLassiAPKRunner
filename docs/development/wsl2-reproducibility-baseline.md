@@ -104,6 +104,10 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 
 ### Stage 3 — APK Runner-owned runtime and APK workflow
 
+- [x] Add an opt-in Waydroid multi-window property configurator and app-only startup mode (end-to-end WSLg window behavior still needs validation).
+- [x] Add an installed-package launcher that resolves MAIN/LAUNCHER activity and invokes it through Android Activity Manager.
+- [ ] Validate that an installed APK appears in its own WSLg window with no Android launcher window.
+- [ ] Test closing an APK window and opening a second APK independently.
 - [ ] Move container lifecycle and readiness checks into maintained project code.
 - [ ] Install APKs, query package metadata, resolve launch activities, and launch apps.
 - [ ] Capture structured diagnostics and actionable errors.
