@@ -27,7 +27,7 @@ BOOT="$(sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop sys.boot_com
 CURRENT="$(sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop persist.waydroid.multi_windows 2>/dev/null || true)"
 if [[ "$CURRENT" == "$VALUE" ]]; then
     echo "Waydroid window mode is already '$MODE'."
-    echo "No property change was made; a restart is not needed for this setting."
+    echo "No property change was needed. If this value was set after the current container booted, restart Android once to apply it."
     exit 0
 fi
 
