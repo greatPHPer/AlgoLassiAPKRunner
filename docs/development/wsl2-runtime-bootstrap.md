@@ -37,6 +37,15 @@ To install the listed Ubuntu apt packages after reviewing the report:
 bash scripts/wsl2/provision-ubuntu.sh --install
 ~~~
 
+
+Before attempting to reproduce the custom kernel, capture the working machine's build inputs (no sudo required):
+
+~~~bash
+bash scripts/wsl2/collect-kernel-baseline.sh
+~~~
+
+The collector reports the running kernel release and exposed config options, the local WSL kernel source commit/tag and tracked config hashes, plus SHA-256/size metadata for the kernel image and modules VHDX referenced by the Windows `.wslconfig`. It does not print local absolute paths, edit `.wslconfig`, rebuild the kernel, or restart WSL. Use this output to pin the exact source revision/config before writing an installer or builder; do not replace the known-good kernel with a newer upstream release without a separate runtime validation.
+
 The package installer uses sudo/apt and is explicitly opt-in. It installs base Ubuntu tools and the configured Ubuntu `lxc` package only when its apt candidate has upstream version 6.0.6, the recorded development baseline. It refuses to replace a different LXC version automatically. It does not modify Windows features, `/etc/wsl.conf`, the running kernel, AppArmor policy, or the LXC config; it does not download Android images or touch Android data. It installs .NET 10 only if a .NET 10 apt package is already available from the distribution's configured package sources. If not, install the SDK using Microsoft's official Ubuntu instructions. Custom-kernel provisioning and LXC configuration remain separate.
 
 ## Parameterized LXC configuration
