@@ -72,11 +72,38 @@ else {
     $listExitCode = $LASTEXITCODE
     $listOutput | ForEach-Object { Write-Host $_ }
 
+    # WSL's console output can contain embedded NUL characters in Windows PowerShell 5.1.
+    $listText = (($listOutput | ForEach-Object { [string]$_ }) -join [Environment]::NewLine)
+    $listText = $listText.Replace([string][char]0, "")
+    $wsl2Rows = @(
+        $listText -split "`r?`n" |
+            Where-Object { $_ -match '^\s*\*?\s*\S+\s+\S+\s+2\s*
+
+    Write-Host ""
+    Write-Host "--- wsl.exe --version (optional) ---"
+    & wsl.exe --version 2>&1 | ForEach-Object { Write-Host $_ }
+}
+
+Write-Host ""
+Write-Host "========== SUMMARY =========="
+Write-Host "Blocked checks: $script:Failures"
+Write-Host "Warnings: $script:Warnings"
+Write-Host "Next: run scripts/wsl2/provision-ubuntu.sh inside the target Ubuntu WSL2 distribution."
+Write-Host "This preflight did not enable Windows features, install WSL, or modify any configuration."
+
+if ($script:Failures -gt 0) {
+    exit 2
+}
+exit 0
+ }
+    )
+
     if ($listExitCode -ne 0) {
         Write-Check WARN "Could not enumerate WSL distributions. Run 'wsl --list --verbose' manually."
     }
-    elseif (($listOutput -join "`n") -match "(?im)^\s*\S.*\s+2\s*$") {
-        Write-Check PASS "At least one WSL2 distribution appears in the list. Confirm the intended Ubuntu distro is VERSION 2."
+    elseif ($wsl2Rows.Count -gt 0) {
+        $names = $wsl2Rows | ForEach-Object { (($_ -replace '^\s*\*?\s*', '') -split '\s+')[0] }
+        Write-Check PASS ("WSL2 distribution(s) detected: " + ($names -join ", "))
     }
     else {
         Write-Check WARN "No WSL2 distribution was clearly identified. Install an Ubuntu distribution and confirm VERSION 2."
