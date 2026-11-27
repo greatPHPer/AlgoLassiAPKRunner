@@ -123,13 +123,6 @@ def main() -> int:
         sys.stdout.write(rendered)
         return 0
 
-    if hasattr(os, "geteuid") and os.geteuid() != 0:
-        print(
-            "ERROR: --write requires root. Re-run with sudo and pass --runtime-root explicitly.",
-            file=sys.stderr,
-        )
-        return 4
-
     try:
         output.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(
