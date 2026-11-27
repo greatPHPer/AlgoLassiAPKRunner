@@ -176,8 +176,6 @@ REQUIRED_PACKAGES=(
     e2fsprogs
     git
     jq
-    lxc
-    lxc-utils
     python3
     uidmap
     util-linux
@@ -231,7 +229,7 @@ if [[ "$MODE" == "install" ]]; then
 
     echo
     echo "========== INSTALL UBUNTU PACKAGES =========="
-    echo "The following apt packages will be installed or confirmed:"
+    echo "The following base Ubuntu apt packages will be installed or confirmed (LXC is intentionally excluded until its version is pinned):"
     printf '  - %s\n' "${REQUIRED_PACKAGES[@]}"
     run_root apt-get update
     if ! has_dotnet_10 && apt-cache show dotnet-sdk-10.0 >/dev/null 2>&1; then
