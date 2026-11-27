@@ -1,38 +1,32 @@
 # Test layout
 
-The repository has two offline test groups:
-
-```text
+~~~text
 tests/
-├── APKRunner.HostProbe.Tests/
-│   ├── Fakes/
-│   │   └── FakeHostSystem.cs
-│   ├── HostPreflightRunnerTests.cs
-│   └── RuntimeControllerTests.cs
-└── wsl2/
-    └── test_lxc_config_tools.py
-```
+├── APKRunner.HostProbe.Tests/   # Host preflight and runtime controller tests
+├── APKRunner.Desktop.Tests/     # APK manifest/package-name reader tests
+└── wsl2/                        # LXC template and helper regression tests
+~~~
 
 ## .NET tests
 
 Run from the repository root:
 
-```bash
+~~~bash
 dotnet test AlgoLassiAPKRunner.sln -c Release
-```
+~~~
 
-The HostProbe tests use fake host facts and fixtures. They do not require root privileges, mount BinderFS, launch Android, or depend on a physical GPU.
+HostProbe tests use fake host facts and fixtures. Desktop tests use temporary ZIP/APK fixtures and do not require Android, LXC, root privileges, or a running graphical session. They cover text XML and Android binary XML manifest package-name detection.
 
 ## WSL2 helper tests
 
 Run from the repository root with Python 3:
 
-```bash
+~~~bash
 python3 -m unittest discover -s tests/wsl2 -v
-```
+~~~
 
 These tests exercise the LXC template renderer and semantic comparator in temporary directories. They do not write to /var/lib/lxc, mount filesystems, call sudo, or touch Android runtime data.
 
 ## Integration validation
 
-Hardware- and distribution-specific validation belongs in a separately documented integration-test matrix. The real WSL2 cold-start test is currently verified only on the documented development machine; it is not a substitute for a second-machine test.
+Hardware- and distribution-specific validation belongs in a separately documented integration-test matrix. The real WSL2 cold-start test and the desktop file chooser are currently verified only on the documented development machine; they are not a substitute for a second-machine test.
