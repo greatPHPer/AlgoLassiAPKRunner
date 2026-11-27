@@ -37,7 +37,7 @@ To install the listed Ubuntu apt packages after reviewing the report:
 bash scripts/wsl2/provision-ubuntu.sh --install
 ~~~
 
-The package installer uses sudo/apt and is explicitly opt-in. It installs base Ubuntu tools, but intentionally leaves LXC out until a supported version is pinned against the 6.0.6 development baseline. It does not modify Windows features, `/etc/wsl.conf`, the running kernel, AppArmor policy, or the LXC config; it does not download Android images or touch Android data. It installs .NET 10 only if a .NET 10 apt package is already available from the distribution's configured package sources. If not, install the SDK using Microsoft's official Ubuntu instructions. Kernel and LXC configuration provisioning remain separate and must be based on the captured working baseline.
+The package installer uses sudo/apt and is explicitly opt-in. It installs base Ubuntu tools and the configured Ubuntu `lxc` package only when its apt candidate has upstream version 6.0.6, the recorded development baseline. It refuses to replace a different LXC version automatically. It does not modify Windows features, `/etc/wsl.conf`, the running kernel, AppArmor policy, or the LXC config; it does not download Android images or touch Android data. It installs .NET 10 only if a .NET 10 apt package is already available from the distribution's configured package sources. If not, install the SDK using Microsoft's official Ubuntu instructions. Custom-kernel provisioning and LXC configuration remain separate.
 
 ## Parameterized LXC configuration
 
