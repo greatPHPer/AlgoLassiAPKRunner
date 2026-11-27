@@ -95,7 +95,8 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 - [x] Add explicit, opt-in host preparation for BinderFS and securityfs (implemented by the prepare-host command).
 - [ ] Pin and provision a compatible LXC version (the base apt installer intentionally does not install or replace LXC).
 - [x] Add a parameterized LXC configuration template and non-overwriting preview renderer.
-- [ ] Validate the rendered config against the development config and /etc/lxc/default.conf before enabling writes.
+- [x] Compare the rendered LXC directives with the current development config (same active directives; differences were comments and blank lines only).
+- [ ] Validate the rendered config with LXC tooling on a clean container before enabling automated config writes.
 - [ ] Apply the init overlay patch idempotently and verify its source hash.
 - [ ] Add start, stop, status, logs, and doctor commands.
 - [ ] Prove a clean WSL distribution can reproduce the runtime from documented inputs.
