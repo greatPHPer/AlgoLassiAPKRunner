@@ -8,6 +8,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "APKRunner.HostProbe.Tests",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "APKRunner.Runtime", "src\APKRunner.Runtime\APKRunner.Runtime.csproj", "{C9E63C17-6C38-4B8A-A2D1-6D7D2A4B91F0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "APKRunner.Desktop", "src\APKRunner.Desktop\APKRunner.Desktop.csproj", "{A42ACB8B-7A69-4D8E-92F2-9E9C6CDB10A1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "APKRunner.Desktop.Tests", "tests\APKRunner.Desktop.Tests\APKRunner.Desktop.Tests.csproj", "{1F6DD5EE-A25D-4A6B-967D-9E70E5F1DB12}"
+EndProject
 Global
     GlobalSection(SolutionConfigurationPlatforms) = preSolution
         Debug|Any CPU = Debug|Any CPU
@@ -26,5 +30,13 @@ Global
         {C9E63C17-6C38-4B8A-A2D1-6D7D2A4B91F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
         {C9E63C17-6C38-4B8A-A2D1-6D7D2A4B91F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
         {C9E63C17-6C38-4B8A-A2D1-6D7D2A4B91F0}.Release|Any CPU.Build.0 = Release|Any CPU
+        {A42ACB8B-7A69-4D8E-92F2-9E9C6CDB10A1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {A42ACB8B-7A69-4D8E-92F2-9E9C6CDB10A1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {A42ACB8B-7A69-4D8E-92F2-9E9C6CDB10A1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {A42ACB8B-7A69-4D8E-92F2-9E9C6CDB10A1}.Release|Any CPU.Build.0 = Release|Any CPU
+        {1F6DD5EE-A25D-4A6B-967D-9E70E5F1DB12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {1F6DD5EE-A25D-4A6B-967D-9E70E5F1DB12}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {1F6DD5EE-A25D-4A6B-967D-9E70E5F1DB12}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {1F6DD5EE-A25D-4A6B-967D-9E70E5F1DB12}.Release|Any CPU.Build.0 = Release|Any CPU
     EndGlobalSection
 EndGlobal

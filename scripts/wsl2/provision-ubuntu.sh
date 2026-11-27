@@ -189,6 +189,10 @@ REQUIRED_PACKAGES=(
     curl
     e2fsprogs
     git
+    libfontconfig1
+    libice6
+    libsm6
+    libx11-6
     python3
     uidmap
     util-linux

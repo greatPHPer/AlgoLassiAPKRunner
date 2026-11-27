@@ -1,0 +1,345 @@
+using System.Diagnostics;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using APKRunner.Desktop.Services;
+
+namespace APKRunner.Desktop;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly string _repositoryRoot;
+    private string? _selectedApkPath;
+    private string? _selectedPackageName;
+    private bool _busy;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _repositoryRoot = FindRepositoryRoot();
+        Opened += async (_, _) => await RefreshStatusAsync();
+        AppendLog("APK Runner desktop control panel started.");
+        AppendLog($"Repository: {_repositoryRoot}");
+    }
+
+    private async void ChooseApk_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var selected = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose an Android APK",
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("Android application package")
+                    {
+                        Patterns = ["*.apk"]
+                    }
+                ]
+            });
+
+            if (selected.Count == 0)
+            {
+                return;
+            }
+
+            var path = selected[0].Path.LocalPath;
+            if (!File.Exists(path) || !string.Equals(Path.GetExtension(path), ".apk", StringComparison.OrdinalIgnoreCase))
+            {
+                AppendLog("The selected file is not a readable .apk file.");
+                return;
+            }
+
+            var packageName = ApkPackageReader.ReadPackageName(path);
+            _selectedApkPath = path;
+            _selectedPackageName = packageName;
+            SelectedApkText.Text = Path.GetFileName(path);
+            PackageText.Text = $"Package: {packageName}";
+            InstallLaunchButton.IsEnabled = true;
+            AppendLog($"Selected: {path}");
+            AppendLog($"Detected Android package: {packageName}");
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"Could not read the selected APK: {ex.Message}");
+        }
+    }
+
+    private async void StartRuntime_Click(object? sender, RoutedEventArgs e)
+    {
+        await RunBusyOperationAsync("Starting Android in app-window mode…", async () =>
+        {
+            var result = await RunScriptAsync("start-apk-runner-session.sh");
+            if (!result.Success)
+            {
+                AppendLog("Android startup did not complete. Review the output above.");
+                return;
+            }
+
+            AppendLog("Android is ready for individual app windows.");
+            await RefreshStatusAsync();
+        });
+    }
+
+    private async void StopRuntime_Click(object? sender, RoutedEventArgs e)
+    {
+        await RunBusyOperationAsync("Stopping Android…", async () =>
+        {
+            var result = await RunScriptAsync("stop-runtime.sh");
+            if (result.Success)
+            {
+                AppendLog("Android stopped. Persistent data and filesystem mounts were retained.");
+            }
+            await RefreshStatusAsync();
+        });
+    }
+
+    private async void InstallLaunch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_selectedApkPath is null || _selectedPackageName is null)
+        {
+            return;
+        }
+
+        var apkPath = _selectedApkPath;
+        var packageName = _selectedPackageName;
+
+        await RunBusyOperationAsync($"Installing {Path.GetFileName(apkPath)}…", async () =>
+        {
+            var status = await GetRuntimeStatusAsync();
+            if (!status.Running || !status.BootCompleted || !status.AppOnlyEnabled)
+            {
+                AppendLog("Android is not ready in app-window mode. Start Android first.");
+                RuntimeStatusText.Text = "Not ready — start Android";
+                return;
+            }
+
+            AppendLog($"Installing {packageName}…");
+            var install = await RunScriptAsync("install-apk.sh", apkPath);
+            if (!install.Success)
+            {
+                AppendLog("APK installation failed. The Android package manager output is shown above.");
+                return;
+            }
+
+            AppendLog($"Installation succeeded: {packageName}");
+            AppendLog($"Launching {packageName}…");
+            var launch = await RunScriptAsync("launch-apk.sh", packageName);
+            if (launch.Success)
+            {
+                AppendLog($"Application window opened: {packageName}");
+            }
+            else
+            {
+                AppendLog("The APK installed successfully, but its application window was not confirmed.");
+            }
+
+            await RefreshStatusAsync();
+        });
+    }
+
+    private async void RefreshStatus_Click(object? sender, RoutedEventArgs e) =>
+        await RefreshStatusAsync();
+
+    private async Task RunBusyOperationAsync(string caption, Func<Task> operation)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        SetBusy(true);
+        RuntimeStatusText.Text = caption;
+        try
+        {
+            await operation();
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"Operation failed: {ex.Message}");
+            RuntimeStatusText.Text = "Operation failed — inspect activity log";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task RefreshStatusAsync()
+    {
+        try
+        {
+            var status = await GetRuntimeStatusAsync();
+            RuntimeStatusText.Text = status.Running
+                ? status.BootCompleted ? "Running · Android ready" : "Running · Android booting"
+                : status.Available ? "Stopped" : "Unavailable";
+            RuntimeDetailsText.Text = status.Running
+                ? $"Container: {status.ContainerState} · App-only windows: {(status.AppOnlyEnabled ? "enabled" : "disabled")} · Open windows: {status.OpenWindows ?? "unknown"}"
+                : status.Available
+                    ? "Android is stopped. Start it to install and launch APKs."
+                    : status.Details ?? "Could not query LXC. Check the activity log and sudo session.";
+        }
+        catch (Exception ex)
+        {
+            RuntimeStatusText.Text = "Status unavailable";
+            RuntimeDetailsText.Text = ex.Message;
+        }
+    }
+
+    private async Task<RuntimeSnapshot> GetRuntimeStatusAsync()
+    {
+        var container = Environment.GetEnvironmentVariable("APK_RUNNER_LXC_NAME") ?? "apkrunner-android";
+        var state = await RunCommandAsync("sudo", ["-n", "lxc-info", "-n", container, "-sH"]);
+        if (!state.Success)
+        {
+            return new RuntimeSnapshot(false, false, false, false, null, null, state.StandardError.Trim());
+        }
+
+        var containerState = state.StandardOutput.Trim();
+        if (!string.Equals(containerState, "RUNNING", StringComparison.OrdinalIgnoreCase))
+        {
+            return new RuntimeSnapshot(true, false, false, false, containerState, null, null);
+        }
+
+        var boot = await GetAndroidPropertyAsync(container, "sys.boot_completed");
+        var multi = await GetAndroidPropertyAsync(container, "persist.waydroid.multi_windows");
+        var windows = await GetAndroidPropertyAsync(container, "waydroid.open_windows");
+
+        return new RuntimeSnapshot(
+            true,
+            true,
+            boot.StandardOutput.Trim() == "1",
+            multi.StandardOutput.Trim() == "true",
+            containerState,
+            windows.StandardOutput.Trim(),
+            null);
+    }
+
+    private Task<CommandResult> GetAndroidPropertyAsync(string container, string property) =>
+        RunCommandAsync("sudo", ["-n", "lxc-attach", "-n", container, "--", "/system/bin/getprop", property]);
+
+    private async Task<CommandResult> RunScriptAsync(string scriptName, params string[] arguments)
+    {
+        var scriptPath = Path.Combine(_repositoryRoot, "scripts", "wsl2", scriptName);
+        if (!File.Exists(scriptPath))
+        {
+            throw new FileNotFoundException($"Required runtime script was not found: {scriptPath}");
+        }
+
+        var result = await RunCommandAsync("bash", [scriptPath, .. arguments]);
+        AppendCommandOutput(result);
+        return result;
+    }
+
+    private async Task<CommandResult> RunCommandAsync(string executable, IReadOnlyList<string> arguments)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = executable,
+            WorkingDirectory = _repositoryRoot,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start())
+        {
+            return new CommandResult(-1, "", $"Could not start {executable}.");
+        }
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+
+        return new CommandResult(process.ExitCode, await stdoutTask, await stderrTask);
+    }
+
+    private void AppendCommandOutput(CommandResult result)
+    {
+        if (!string.IsNullOrWhiteSpace(result.StandardOutput))
+        {
+            AppendLog(result.StandardOutput.TrimEnd());
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.StandardError))
+        {
+            AppendLog(result.StandardError.TrimEnd());
+        }
+
+        if (!result.Success)
+        {
+            AppendLog($"Command exited with code {result.ExitCode}.");
+        }
+    }
+
+    private void AppendLog(string message)
+    {
+        var timestamp = DateTime.Now.ToString("HH:mm:ss");
+        LogBox.Text = string.IsNullOrEmpty(LogBox.Text)
+            ? $"[{timestamp}] {message}"
+            : $"{LogBox.Text}{Environment.NewLine}[{timestamp}] {message}";
+        LogBox.CaretIndex = LogBox.Text.Length;
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        BusyBar.IsVisible = busy;
+        InstallLaunchButton.IsEnabled = !busy && _selectedApkPath is not null;
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var configured = Environment.GetEnvironmentVariable("APK_RUNNER_REPO_ROOT");
+        var candidates = new[]
+        {
+            string.IsNullOrWhiteSpace(configured) ? null : Path.GetFullPath(configured),
+            Environment.CurrentDirectory,
+            AppContext.BaseDirectory
+        };
+
+        foreach (var candidate in candidates)
+        {
+            if (candidate is null)
+            {
+                continue;
+            }
+
+            var current = new DirectoryInfo(candidate);
+            while (current is not null)
+            {
+                if (File.Exists(Path.Combine(current.FullName, "scripts", "wsl2", "start-runtime.sh"))
+                    && Directory.Exists(Path.Combine(current.FullName, "src", "APKRunner.Desktop")))
+                {
+                    return current.FullName;
+                }
+                current = current.Parent;
+            }
+        }
+
+        throw new DirectoryNotFoundException(
+            "Could not locate the APK Runner repository. Launch with scripts/wsl2/run-apk-runner.sh from the repository checkout.");
+    }
+
+    private sealed record CommandResult(int ExitCode, string StandardOutput, string StandardError)
+    {
+        public bool Success => ExitCode == 0;
+    }
+
+    private sealed record RuntimeSnapshot(
+        bool Available,
+        bool Running,
+        bool BootCompleted,
+        bool AppOnlyEnabled,
+        string? ContainerState,
+        string? OpenWindows,
+        string? Details);
+}

@@ -1,0 +1,80 @@
+<Window
+    x:Class="APKRunner.Desktop.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="AlgoLassi APK Runner"
+    Width="760"
+    Height="650"
+    MinWidth="620"
+    MinHeight="560"
+    WindowStartupLocation="CenterScreen"
+    Background="#111827"
+    Foreground="#F3F4F6">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="26" RowSpacing="16">
+    <StackPanel Grid.Row="0" Spacing="5">
+      <TextBlock Text="AlgoLassi APK Runner" FontSize="27" FontWeight="Bold" />
+      <TextBlock Text="Choose an Android APK. Ubuntu provides the desktop and file chooser; Android runs the application in its own window."
+                 Foreground="#AAB4C5" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <Border Grid.Row="1" Background="#1F2937" BorderBrush="#374151" BorderThickness="1"
+            CornerRadius="12" Padding="18">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8">
+        <StackPanel Grid.Column="0" Grid.Row="0" Spacing="4">
+          <TextBlock Text="Selected APK" FontSize="13" Foreground="#AAB4C5" />
+          <TextBlock x:Name="SelectedApkText" Text="No APK selected" FontSize="16"
+                     FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Button Grid.Column="1" Grid.Row="0" Grid.RowSpan="2" Content="Choose APK…"
+                MinWidth="132" Height="42" VerticalAlignment="Center" Click="ChooseApk_Click" />
+        <TextBlock Grid.Column="0" Grid.Row="1" x:Name="PackageText" Text="Package: —"
+                   FontSize="13" Foreground="#AAB4C5" />
+        <TextBlock Grid.Column="0" Grid.Row="2" Text="Only APK files are accepted. Split APK bundles (.apks) are not supported yet."
+                   FontSize="12" Foreground="#8793A6" TextWrapping="Wrap" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="10">
+      <Button Grid.Column="0" Content="Start Android" Height="42" Click="StartRuntime_Click" />
+      <Button Grid.Column="1" Content="Install &amp; Launch" Height="42" IsEnabled="False"
+              x:Name="InstallLaunchButton" Click="InstallLaunch_Click" />
+      <Button Grid.Column="2" Content="Stop Android" Height="42" Click="StopRuntime_Click" />
+    </Grid>
+
+    <Border Grid.Row="3" Background="#1F2937" BorderBrush="#374151" BorderThickness="1"
+            CornerRadius="10" Padding="14">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="7">
+        <StackPanel Grid.Column="0" Grid.Row="0" Spacing="3">
+          <TextBlock Text="Android runtime" FontSize="12" Foreground="#AAB4C5" />
+          <TextBlock x:Name="RuntimeStatusText" Text="Checking runtime…" FontSize="15"
+                     FontWeight="SemiBold" />
+        </StackPanel>
+        <Button Grid.Column="1" Grid.Row="0" Content="Refresh" MinWidth="90"
+                Click="RefreshStatus_Click" />
+        <TextBlock Grid.Column="0" Grid.Row="1" Grid.ColumnSpan="2"
+                   x:Name="RuntimeDetailsText"
+                   Text="The runtime stays in Ubuntu WSL2; this window is the APK Runner control panel."
+                   FontSize="12" Foreground="#8793A6" TextWrapping="Wrap" />
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="4" Background="#0B1220" BorderBrush="#263244" BorderThickness="1"
+            CornerRadius="10" Padding="12">
+      <Grid RowDefinitions="Auto,*" RowSpacing="8">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Activity log" FontWeight="SemiBold" />
+          <ProgressBar x:Name="BusyBar" Grid.Column="1" Width="110" Height="7"
+                       IsIndeterminate="True" IsVisible="False" />
+        </Grid>
+        <TextBox Grid.Row="1" x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True"
+                 TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 Background="#0B1220" BorderThickness="0" FontFamily="monospace"
+                 FontSize="12" />
+      </Grid>
+    </Border>
+
+    <TextBlock Grid.Row="5"
+               Text="Experimental preview · Requires the configured WSL2 kernel, LXC, Android images and an authenticated sudo session."
+               FontSize="11" Foreground="#8793A6" TextWrapping="Wrap" />
+  </Grid>
+</Window>

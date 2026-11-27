@@ -138,6 +138,28 @@ bash scripts/wsl2/start-runtime.sh
 
 Changing the persistent property does not restart the live container. The stop/start is required to let the compositor adopt the selected window mode. The scripts do not uninstall apps or erase Android data.
 
+## Ubuntu desktop APK picker (experimental)
+
+The repository now contains an early Avalonia desktop control panel for the intended Windows + WSL2 workflow. Windows starts the application inside Ubuntu; WSLg displays the Ubuntu file chooser and APK Runner window. The selected APK is installed into the Android LXC userspace and its launcher activity is opened in an individual desktop window.
+
+Run from the repository checkout in Ubuntu WSL:
+
+~~~bash
+bash scripts/wsl2/run-apk-runner.sh
+~~~
+
+From Windows PowerShell, the development-machine convenience wrapper is:
+
+~~~powershell
+.\scripts\windows\Start-APKRunner.ps1
+~~~
+
+The wrapper uses the current development defaults (Ubuntu-D and /mnt/d/AlgoLassiAPKRunner/AlgoLassiAPKRunner). It requests sudo authorization in the terminal before opening the GUI. Keep the terminal open while using the application.
+
+The first UI pass supports one ordinary APK at a time, package-name detection from text/binary Android manifests, streaming installation through Android Package Manager, and launching the package's MAIN/LAUNCHER activity. Split APK bundles and app bundles are not supported. The UI and file picker still require an actual WSLg test on the development machine.
+
+See the [Ubuntu desktop launcher notes](docs/development/ubuntu-desktop-launcher.md). This is an experimental source feature, not yet a portable release.
+
 ## Product goal
 
 1. Launch APK Runner.
