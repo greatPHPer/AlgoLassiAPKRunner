@@ -93,7 +93,7 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 - [x] Run the first-pass Windows and Ubuntu checks on the development machine; review found and corrected a Windows WSL-list parsing bug.
 - [x] Re-run the corrected Windows preflight and verify the package list on the development machine.
 - [x] Add explicit, opt-in host preparation for BinderFS and securityfs (implemented by the prepare-host command).
-- [ ] Pin and provision a compatible LXC version (the base apt installer intentionally does not install or replace LXC).
+- [x] Pin the development baseline to LXC 6.0.6 and add an opt-in Ubuntu apt installer that verifies the candidate version and refuses automatic replacement of a different installed version.
 - [x] Add a parameterized LXC configuration template and non-overwriting preview renderer.
 - [x] Compare the rendered LXC directives with the current development config (same active directives; differences were comments and blank lines only).
 - [ ] Validate the rendered config with LXC tooling on a separate test container before enabling automated config writes.
