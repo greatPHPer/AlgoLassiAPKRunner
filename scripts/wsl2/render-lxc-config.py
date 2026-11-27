@@ -111,7 +111,7 @@ def main() -> int:
             return 0
 
         print(
-            f"ERROR: Config already exists and differs from the rendered template: {output}",
+            f"ERROR: Refusing to overwrite existing config because it differs from the rendered template: {output}",
             file=sys.stderr,
         )
         print("No file was changed. Back up and review the existing config manually.", file=sys.stderr)
