@@ -1,6 +1,6 @@
 # WSL2 reproducibility baseline
 
-**Status: interactive Android 13 proof of concept verified on one Windows 11 + WSL2 development machine (2026-11-26). Not yet a portable release.**
+**Status: interactive Android 13 proof of concept and automated cold start verified on one Windows 11 + WSL2 development machine (2026-11-27). Not yet a portable release.**
 
 This document separates what has actually been demonstrated from the work required to reproduce it on another machine.
 
@@ -84,21 +84,22 @@ bash scripts/wsl2/collect-runtime-baseline.sh
 - [x] Record successful cold boot and APK install/launch evidence.
 - [x] Record the persistent input tmpfs and init-overlay fixes.
 - [x] Add a read-only runtime baseline collector.
-- [ ] Capture the current working machine's full LXC config and image hashes.
+- [x] Capture the current working machine's complete active LXC directives and image hashes.
 - [ ] Pin image provenance, licenses, versions, and checksums in a runtime manifest.
 
 ### Stage 2 — Rebuild the WSL2 development environment
 
 - [x] Add first-pass read-only Windows and Ubuntu/WSL2 prerequisite checks, plus opt-in Ubuntu package installation.
 - [x] Run the first-pass Windows and Ubuntu checks on the development machine; review found and corrected a Windows WSL-list parsing bug.
-- [ ] Re-run the corrected Windows preflight and verify the package list on the development machine.
+- [x] Re-run the corrected Windows preflight and verify the package list on the development machine.
 - [x] Add explicit, opt-in host preparation for BinderFS and securityfs (implemented by the prepare-host command).
 - [ ] Pin and provision a compatible LXC version (the base apt installer intentionally does not install or replace LXC).
 - [x] Add a parameterized LXC configuration template and non-overwriting preview renderer.
 - [x] Compare the rendered LXC directives with the current development config (same active directives; differences were comments and blank lines only).
-- [ ] Validate the rendered config with LXC tooling on a clean container before enabling automated config writes.
+- [ ] Validate the rendered config with LXC tooling on a separate test container before enabling automated config writes.
 - [ ] Apply the init overlay patch idempotently and verify its source hash.
-- [ ] Add start, stop, status, logs, and doctor commands.
+- [x] Add start, stop, status, logs, and doctor commands.
+- [x] Verify automated cold start on the development machine from a stopped container and unmounted filesystems (2026-11-27).
 - [ ] Prove a clean WSL distribution can reproduce the runtime from documented inputs.
 
 ### Stage 3 — APK Runner-owned runtime and APK workflow
