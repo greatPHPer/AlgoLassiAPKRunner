@@ -83,6 +83,20 @@ python3 scripts/wsl2/compare-lxc-config.py \
 
 Review the generated content before creating any config for a new container. The template includes the capabilities and device access from the known-good development setup; it is a WSL2-specific compatibility baseline, not a generic least-privilege LXC profile.
 
+
+### Per-machine runtime settings
+
+Copy the tracked template and edit the image paths for your WSL distribution:
+
+~~~bash
+cp .env.example .env
+nano .env
+~~~
+
+`start-runtime.sh` loads the repository-root `.env` file automatically. The real `.env` is ignored by Git, so machine-specific paths and choices are not committed. You can point `APK_RUNNER_VENDOR_IMAGE` at a PR #92-enabled vendor image and optionally set `APK_RUNNER_RESIZE_INTERVAL_MS=500`. The resize option is validated against the selected `hwcomposer.waydroid.so`; it fails early if that binary does not include the PR #92 property. On first boot with a fresh Android `/data`, startup persists the setting and restarts Android once so HWC reads it. Subsequent starts reuse the persisted value without an extra restart. Leave the variable unset for vendor images that do not implement the property.
+
+Environment variables remain available for one-off overrides when no repository `.env` file is present. The `.env` file is a trusted, shell-compatible local configuration file.
+
 ### App-only desktop mode (experimental)
 
 The default startup remains the validated full Android UI. To try individual APK windows, first enable Waydroid's persistent multi-window property while Android is running:

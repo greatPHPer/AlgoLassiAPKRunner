@@ -3,18 +3,39 @@
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+
+# Optional per-machine settings. Keep .env out of Git; .env.example is the template.
+RUNTIME_ENV_FILE="${APK_RUNNER_ENV_FILE:-$REPO_ROOT/.env}"
+if [[ -f "$RUNTIME_ENV_FILE" ]]; then
+    echo "Loading runtime settings: $RUNTIME_ENV_FILE"
+    set -a
+    # This is a user-owned shell-compatible configuration file.
+    # shellcheck disable=SC1090
+    source "$RUNTIME_ENV_FILE"
+    set +a
+fi
+
 PROJECT="$REPO_ROOT/src/APKRunner.Runtime/APKRunner.Runtime.csproj"
 CONTAINER_NAME="${APK_RUNNER_LXC_NAME:-apkrunner-android}"
 LXC_CONFIG="${APK_RUNNER_LXC_CONFIG:-/var/lib/lxc/$CONTAINER_NAME/config}"
 WSLG_RUNTIME_DIR="${APK_RUNNER_WSLG_RUNTIME_DIR:-/mnt/wslg/runtime-dir}"
 WINDOW_TIMEOUT="${APK_RUNNER_WINDOW_TIMEOUT_SECONDS:-45}"
 DESKTOP_MODE="${APK_RUNNER_DESKTOP_MODE:-full-ui}"
+RESIZE_INTERVAL_MS="${APK_RUNNER_RESIZE_INTERVAL_MS:-}"
+RESIZE_PROPERTY="persist.waydroid.resize_interval_ms"
+ROOTFS="${APK_RUNNER_ROOTFS:-${APK_RUNNER_RUNTIME_ROOT:-$HOME/apkrunner-runtime}/rootfs}"
 
 die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 case "$DESKTOP_MODE" in
     full-ui|app-only) ;;
     *) die "APK_RUNNER_DESKTOP_MODE must be 'full-ui' or 'app-only'." ;;
 esac
+if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
+    [[ "$RESIZE_INTERVAL_MS" =~ ^[0-9]{1,5}$ ]] ||
+        die "APK_RUNNER_RESIZE_INTERVAL_MS must be an integer from 0 to 60000."
+    (( 10#$RESIZE_INTERVAL_MS <= 60000 )) ||
+        die "APK_RUNNER_RESIZE_INTERVAL_MS must be an integer from 0 to 60000."
+fi
 grep -qiE 'microsoft|wsl' /proc/sys/kernel/osrelease || die "WSL2 is required."
 [[ -f "$PROJECT" ]] || die "Runtime project not found: $PROJECT"
 command -v dotnet >/dev/null 2>&1 || die ".NET command not found."
@@ -33,8 +54,41 @@ dotnet run --project "$PROJECT" -c Release -- prepare-host
 echo "========== ASSEMBLE ANDROID FILESYSTEM =========="
 bash "$SCRIPT_DIR/assemble-runtime.sh"
 
+if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
+    HWC_PATH="$ROOTFS/vendor/lib64/hw/hwcomposer.waydroid.so"
+    sudo test -r "$HWC_PATH" || die "Configured vendor image is missing $HWC_PATH."
+    sudo grep -aFq "$RESIZE_PROPERTY" "$HWC_PATH" ||
+        die "A resize interval was requested, but the selected vendor HWC does not expose $RESIZE_PROPERTY. Use a PR #92-enabled HWC image or leave APK_RUNNER_RESIZE_INTERVAL_MS unset."
+    echo "PR #92 resize support detected in the selected vendor HWC."
+fi
+
 echo "========== START ANDROID =========="
 dotnet run --project "$PROJECT" -c Release -- start
+
+# The HWC reads this persistent property during device initialization.
+# On a fresh /data directory, set it after the first boot and restart once.
+# Later starts find the persisted value already present and do not restart.
+if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
+    CURRENT_RESIZE_INTERVAL="$(sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop "$RESIZE_PROPERTY" 2>/dev/null || true)"
+    if [[ "$CURRENT_RESIZE_INTERVAL" != "$RESIZE_INTERVAL_MS" ]]; then
+        echo "========== PERSIST HWC RESIZE INTERVAL =========="
+        sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/setprop "$RESIZE_PROPERTY" "$RESIZE_INTERVAL_MS"
+        ACTUAL_RESIZE_INTERVAL="$(sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop "$RESIZE_PROPERTY" 2>/dev/null || true)"
+        [[ "$ACTUAL_RESIZE_INTERVAL" == "$RESIZE_INTERVAL_MS" ]] ||
+            die "Android did not confirm $RESIZE_PROPERTY=$RESIZE_INTERVAL_MS (read back: ${ACTUAL_RESIZE_INTERVAL:-empty})."
+
+        # Allow init to persist the property under /data/property before stopping.
+        sleep 2
+        echo "Restarting Android once so the HWC reads the persisted resize interval..."
+        dotnet run --project "$PROJECT" -c Release -- stop
+        dotnet run --project "$PROJECT" -c Release -- start
+
+        ACTUAL_RESIZE_INTERVAL="$(sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop "$RESIZE_PROPERTY" 2>/dev/null || true)"
+        [[ "$ACTUAL_RESIZE_INTERVAL" == "$RESIZE_INTERVAL_MS" ]] ||
+            die "Resize interval did not survive Android restart (read back: ${ACTUAL_RESIZE_INTERVAL:-empty})."
+    fi
+    echo "HWC resize interval active: $RESIZE_INTERVAL_MS ms"
+fi
 
 if [[ "$DESKTOP_MODE" == "full-ui" ]]; then
     echo "========== REQUEST FULL WAYDROID DESKTOP =========="
