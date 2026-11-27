@@ -113,6 +113,14 @@ prepare-host is explicit and privileged. It mounts BinderFS and SecurityFS when 
 
 ## Build and test
 
+Run the offline LXC configuration helper tests:
+
+~~~bash
+python3 -m unittest discover -s tests/wsl2 -v
+~~~
+
+Then run the .NET build and test suite:
+
 ~~~bash
 dotnet restore AlgoLassiAPKRunner.sln
 dotnet build AlgoLassiAPKRunner.sln -c Release --no-restore
