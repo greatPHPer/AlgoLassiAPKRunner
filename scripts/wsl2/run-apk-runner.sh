@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Interactive entry point: acquire sudo authorization before opening the GUI.
-# A packaged self-contained apphost is preferred; source checkouts fall back to dotnet run.
+# A packaged framework-dependent assembly is preferred; source checkouts use dotnet run.
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
@@ -14,13 +14,16 @@ if [[ -f "$RUNTIME_ENV_FILE" ]]; then
     set +a
 fi
 
-PUBLISHED_APP="$REPO_ROOT/app/APKRunner.Desktop"
-if [[ -x "$PUBLISHED_APP" ]]; then
-    APP_COMMAND=("$PUBLISHED_APP")
+PUBLISHED_APP="$REPO_ROOT/app/APKRunner.Desktop.dll"
+if [[ -f "$PUBLISHED_APP" ]]; then
+    command -v dotnet >/dev/null 2>&1 || {
+        echo "ERROR: The packaged APK Runner assembly is present, but the .NET 10 runtime is unavailable." >&2
+        exit 1
+    }
+    APP_COMMAND=(dotnet "$PUBLISHED_APP")
 else
     command -v dotnet >/dev/null 2>&1 || {
-        echo "ERROR: Packaged APK Runner apphost is missing and the .NET 10 SDK/runtime is unavailable." >&2
-        echo "Run this script from a source checkout with .NET 10 installed, or use the official Preview package." >&2
+        echo "ERROR: .NET 10 SDK/runtime is not available in this Ubuntu distribution." >&2
         exit 1
     }
     APP_COMMAND=(dotnet run --project "$REPO_ROOT/src/APKRunner.Desktop/APKRunner.Desktop.csproj" -c Release)
