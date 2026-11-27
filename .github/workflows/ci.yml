@@ -2,7 +2,7 @@ name: Build and test
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/wsl2-reproducible-bootstrap]
   pull_request:
   workflow_dispatch:
 
@@ -31,6 +31,16 @@ jobs:
 
       - name: Run unit tests
         run: dotnet test AlgoLassiAPKRunner.sln --configuration Release --no-build --logger "trx;LogFileName=hostprobe-tests.trx"
+
+      - name: Run WSL2 helper regression tests
+        run: python3 -m unittest discover -s tests/wsl2 -v
+
+      - name: Validate WSL2 bootstrap scripts
+        run: |
+          for script in scripts/wsl2/*.sh; do
+            bash -n "$script"
+          done
+          python3 -m py_compile scripts/wsl2/*.py tests/wsl2/*.py
 
       - name: Run Linux host preflight (JSON)
         run: dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj --configuration Release --no-build -- --json

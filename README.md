@@ -2,167 +2,190 @@
 
 A portable Linux desktop application for installing and launching Android APKs without a traditional virtual machine.
 
-> **Status: Milestone 1 implemented — read-only Linux host preflight CLI and unit tests added.** Local Windows validation passed: .NET 10 Release build succeeded and all 8 unit tests passed. Linux host preflight has not yet been run on a native Linux desktop. The Android userspace runtime and desktop launcher are not implemented yet.
+> **Status: interactive Android 13 proof of concept validated on one Windows 11 + WSL2 + WSLg development machine. Experimental WSL2 bootstrap scripts are checked in, but this is not yet a portable release and has not been validated on a clean machine.**
 
 ## Latest runtime proof of concept
 
-On 2026-11-26, a Waydroid-derived Android 13 x86-64 userspace was manually booted in LXC inside WSL2 and displayed through WSLg. Interactive Wayland window rendering, Android navigation, and keyboard/pointer/touch input were demonstrated. This is a development-lab milestone, not yet an APK Runner-managed portable installation. The cold-boot input setup and automated runtime lifecycle still need implementation and validation.
+The reproducibility work is on [feature/wsl2-reproducible-bootstrap](https://github.com/greatPHPer/AlgoLassiAPKRunner/tree/feature/wsl2-reproducible-bootstrap). On 2026-11-26, a Waydroid-derived LineageOS Android 13 x86-64 userspace booted in LXC inside WSL2, reached sys.boot_completed=1, and displayed an interactive Wayland desktop through WSLg. On 2026-11-27, the repository's start-runtime.sh completed a fresh host preparation, filesystem assembly, Android cold start, and WSLg window readiness check with exit code 0. The collected baseline records waydroid.open_windows=1, keyboard/pointer input, F-Droid installed in persistent Android data, and ANGLE with SwiftShader software rendering.
 
-See [WSLg Android runtime proof of concept](docs/development/wslg-android-runtime-poc.md) for the observed configuration, findings, limitations, and next steps.
+See [WSLg Android runtime proof of concept](docs/development/wslg-android-runtime-poc.md), [WSL2 reproducibility baseline](docs/development/wsl2-reproducibility-baseline.md), and [experimental WSL2 runtime bootstrap](docs/development/wsl2-runtime-bootstrap.md).
+
+## Experimental WSL2 bootstrap
+
+From the repository root inside an interactive WSLg Ubuntu session, after Android images, the custom WSL2 kernel, LXC and .NET 10 SDK have been provisioned:
+
+~~~bash
+bash scripts/wsl2/start-runtime.sh
+~~~
+
+This prepares BinderFS/SecurityFS/AppArmor, assembles system OverlayFS, mounts vendor read-only, binds persistent Android data, starts Android and requests the Waydroid desktop window.
+
+Stop Android while retaining mounts:
+
+~~~bash
+bash scripts/wsl2/stop-runtime.sh
+~~~
+
+Release mounts after Android has stopped:
+
+~~~bash
+bash scripts/wsl2/unmount-runtime.sh
+~~~
+
+The scripts do not download/redistribute Android images, build/install the custom WSL kernel, or install LXC. A parameterized LXC template and preview renderer are included, but they do not replace an existing machine config automatically. Images and writable Android data stay outside Git. Image provenance and license review are pending. The scripts are experimental and validated only against the development machine.
+
+### First-time host checks
+
+From Windows PowerShell 5.1, run the read-only host report:
+
+~~~powershell
+.\scripts\windows\Test-WslHost.ps1
+~~~
+
+Then, inside the target Ubuntu WSL2 distribution, run the read-only prerequisite report:
+
+~~~bash
+bash scripts/wsl2/provision-ubuntu.sh
+~~~
+
+Capture the currently working custom kernel and its source/build inputs before attempting a new-machine kernel build:
+
+~~~bash
+bash scripts/wsl2/collect-kernel-baseline.sh
+~~~
+
+This read-only report fingerprints the active kernel config, kernel source Git revision, and the kernel/modules files referenced by Windows `.wslconfig`. It deliberately omits local absolute paths and does not change WSL or Android state.
+
+After reviewing the report, optionally install the supported Ubuntu packages:
+
+~~~bash
+bash scripts/wsl2/provision-ubuntu.sh --install
+~~~
+
+The install mode uses apt and sudo for base tools and installs the configured Ubuntu LXC candidate only when its upstream version matches the pinned 6.0.6 development baseline. It refuses to replace a different LXC version automatically. It does not edit Windows/WSL settings, replace the kernel, generate an LXC config, download Android images, or start/stop the Android container. .NET 10 is installed only when an apt source already configured on the distribution provides `dotnet-sdk-10.0`; otherwise follow the official Microsoft installation instructions. These first-pass checks are not yet a clean-machine compatibility certification.
+
+### Parameterized LXC configuration preview
+
+The WSL2 configuration template is based on the captured working container directives. Preview it without changing the current LXC config:
+
+~~~bash
+python3 scripts/wsl2/render-lxc-config.py \
+  --container-name apkrunner-android \
+  --runtime-root "$HOME/apkrunner-runtime" \
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \
+  --output /tmp/apkrunner-android.config
+~~~
+
+The renderer is preview-only by default and never overwrites an existing file. Compare its output with the current LXC config while ignoring comments and blank lines:
+
+~~~bash
+RENDERED="/tmp/apkrunner-lxc-config-preview-$$"
+python3 scripts/wsl2/render-lxc-config.py \
+  --container-name apkrunner-android \
+  --runtime-root "$HOME/apkrunner-runtime" \
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \
+  --output "$RENDERED" --write
+python3 scripts/wsl2/compare-lxc-config.py \
+  "$RENDERED" /var/lib/lxc/apkrunner-android/config
+~~~
+
+Review the generated content before creating any config for a new container. The template includes the capabilities and device access from the known-good development setup; it is a WSL2-specific compatibility baseline, not a generic least-privilege LXC profile.
+
+
+### Per-machine runtime settings
+
+Copy the tracked template and edit the image paths for your WSL distribution:
+
+~~~bash
+cp .env.example .env
+nano .env
+~~~
+
+`start-runtime.sh` loads the repository-root `.env` file automatically. The real `.env` is ignored by Git, so machine-specific paths and choices are not committed. You can point `APK_RUNNER_VENDOR_IMAGE` at a PR #92-enabled vendor image and optionally set `APK_RUNNER_RESIZE_INTERVAL_MS=500`. The resize option is validated against the selected `hwcomposer.waydroid.so`; it fails early if that binary does not include the PR #92 property. On first boot with a fresh Android `/data`, startup persists the setting and restarts Android once so HWC reads it. Subsequent starts reuse the persisted value without an extra restart. Leave the variable unset for vendor images that do not implement the property.
+
+Environment variables remain available for one-off overrides when no repository `.env` file is present. The `.env` file is a trusted, shell-compatible local configuration file.
+
+### App-only desktop mode (experimental)
+
+The default startup remains the validated full Android UI. To try individual APK windows, first enable Waydroid's persistent multi-window property while Android is running:
+
+~~~bash
+bash scripts/wsl2/configure-window-mode.sh app-only
+~~~
+
+Then restart Android without requesting the Android launcher:
+
+~~~bash
+bash scripts/wsl2/stop-runtime.sh
+APK_RUNNER_DESKTOP_MODE=app-only bash scripts/wsl2/start-runtime.sh
+~~~
+
+Launch an already-installed app by its Android package name:
+
+~~~bash
+bash scripts/wsl2/launch-apk.sh org.fdroid.fdroid
+~~~
+
+The F-Droid package above is the existing development-machine test app. The launch helper resolves the package's MAIN/LAUNCHER activity, sets Waydroid's active-package property, applies the same global immersive policy as Waydroid's own app manager, launches the activity, and waits for the app window to register. App-only mode is experimental until this exact workflow is validated on the current WSLg/LXC image. The Android runtime remains running in the background; only the full Android launcher window is suppressed.
+
+Return to the full Android UI:
+
+~~~bash
+bash scripts/wsl2/configure-window-mode.sh full-ui
+bash scripts/wsl2/stop-runtime.sh
+bash scripts/wsl2/start-runtime.sh
+~~~
+
+Changing the persistent property does not restart the live container. The stop/start is required to let the compositor adopt the selected window mode. The scripts do not uninstall apps or erase Android data.
 
 ## Product goal
 
-The intended user experience is deliberately simple:
-
-1. Launch the portable APK Runner application.
-2. Choose an `.apk` file.
-3. Let APK Runner prepare or start its Android userspace runtime.
+1. Launch APK Runner.
+2. Choose an APK.
+3. Prepare or start the Android userspace runtime.
 4. Install the APK and launch its Android activity in a desktop window.
 
-The project takes inspiration from the portable, self-contained workflow of **CloudRunner Linux on Windows v0.1.0 Preview 1**. It is a separate project with a different runtime and compatibility model.
+## Architecture
 
-## Core architectural decision
+**No guest virtual machine and no separate Android kernel.** APK Runner uses the Linux host kernel and a containerized Android userspace. Waydroid is a feasibility reference; the long-term goal is an APK Runner-owned bootstrapper, lifecycle manager, APK workflow and portable package.
 
-**No guest virtual machine and no separate Android kernel.**
+## Host preflight and runtime CLI
 
-APK Runner is intended to use the Linux host kernel and run an Android userspace environment in a container. The userspace must provide the Android components APKs depend on, including:
+Build and inspect:
 
-- Android Runtime (ART)
-- Android framework and system services
-- Android package manager
-- Android native libraries and graphics components
-
-A container is not an Android runtime by itself. The project must package or provision a compatible Android userspace image and integrate it with the host's graphics, input, audio, networking, and IPC facilities.
-
-Waydroid is an architectural reference and a useful feasibility baseline. The long-term goal is to provide an APK Runner-owned launcher, bootstrapper, runtime lifecycle manager, and portable packaging experience rather than merely exposing a container command.
-
-## First executable component: Host Preflight
-
-The repository now contains a read-only .NET 10 command-line tool that checks the initial Linux host requirements. It does not need root and does not modify the host.
-
-### Run
-
-Requirements: .NET 10 SDK and a Linux host for meaningful Linux compatibility results.
-
-```bash
+~~~bash
 dotnet build AlgoLassiAPKRunner.sln -c Release
 dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release
-```
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- doctor
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- prepare-host
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- status
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- start
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- stop
+dotnet run --project src/APKRunner.Runtime/APKRunner.Runtime.csproj -c Release -- logs --lines 100
+~~~
 
-Machine-readable JSON:
+prepare-host is explicit and privileged. It mounts BinderFS and SecurityFS when missing, sets Binder device permissions, checks AppArmor support and starts the AppArmor service. It never disables AppArmor or starts Android.
 
-```bash
-dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj -c Release -- --json
-```
+## Build and test
 
-Current checks include Linux/x86-64 target detection, distribution and kernel identification, Binder visibility, namespace handles and user-namespace limit, cgroup v2 visibility, Wayland/X11 session environment, DRM nodes, and LXC command discovery.
+Run the offline LXC configuration helper tests:
 
-**Interpretation:** Linux and x86-64 are the only hard blockers in this first pass. Binder, namespace, cgroup, display, graphics, and LXC checks are provisional warnings because the exact Android userspace and container strategy have not yet been finalized. Device presence is not proof of device permissions or runtime operation.
+~~~bash
+python3 -m unittest discover -s tests/wsl2 -v
+~~~
 
-### Build and test
+Then run the .NET build and test suite:
 
-```bash
+~~~bash
 dotnet restore AlgoLassiAPKRunner.sln
 dotnet build AlgoLassiAPKRunner.sln -c Release --no-restore
 dotnet test AlgoLassiAPKRunner.sln -c Release --no-build
-```
+~~~
 
-A GitHub Actions workflow is configured for pushes and pull requests. The latest workflow jobs terminated before runner assignment with no steps executed, so no GitHub-hosted build or test result is available yet. Run the commands above locally until Actions runner execution is available.
+## Portability limitations
 
-## Portability model
-
-The application should support two runtime delivery modes:
-
-- **Bundled runtime:** the portable distribution includes a compatible Android userspace image.
-- **First-run provisioning:** the smaller application downloads and verifies the runtime on first launch.
-
-The application and its data should be relocatable where practical. Portability does not mean that every Linux host is automatically compatible: the host kernel, Binder support, container namespaces, permissions, graphics stack, and device access still matter.
-
-APK Runner must perform a compatibility preflight and explain missing host capabilities clearly. It must not silently assume that it can install kernel modules or modify privileged system configuration.
-
-## Initial target
-
-The first engineering target is:
-
-- Linux desktop on x86-64
-- Existing host Linux kernel (no guest kernel)
-- Container-based Android userspace
-- APK installation and launch for compatible native ABI packages
-- A desktop launcher with a clear runtime status and diagnostic logs
-
-ARM-only APK translation, Google Play services, multi-instance support, gaming-oriented input mapping, and a custom Android kernel are not MVP requirements.
-
-## Proposed components
-
-| Component | Responsibility |
-| --- | --- |
-| Desktop application | APK selection, runtime status, settings, logs |
-| Bootstrapper | Detect host capabilities and prepare the runtime |
-| Runtime manager | Start, stop, and monitor the Android container |
-| Android userspace image | ART, framework, package manager, system services |
-| APK installer/launcher | Install APKs and launch resolved activities |
-| Host integration | Display, input, audio, clipboard, networking, file access |
-
-The desktop UI technology and the exact Android userspace distribution will be confirmed during the first technical spike. Waydroid/LXC should be evaluated before implementing a new container supervisor.
-
-## Roadmap
-
-### Milestone 0 — Repository and feasibility
-
-- [x] Record product goals and the no-VM architecture
-- [x] Document host capabilities and constraints
-- [x] Define the portable runtime directory layout
-- [ ] Evaluate reuse of Waydroid components and licensing
-
-### Milestone 1 — Host preflight
-
-- [x] Detect Linux platform and x86-64 architecture
-- [x] Identify Linux distribution and kernel release
-- [x] Inspect Binder support and common device paths (read-only)
-- [x] Inspect namespace handles and user namespace limit
-- [x] Inspect cgroup v2 visibility
-- [x] Detect Wayland/X11 environment variables
-- [x] Detect DRM render/card nodes
-- [x] Discover LXC commands without executing them
-- [x] Add JSON report and human-readable output
-- [x] Add unit tests and CI workflow
-- [ ] Validate on physical Linux hosts with different graphics stacks
-
-### Milestone 2 — Android runtime proof of concept
-
-- [ ] Select and prepare a compatible Android userspace
-- [ ] Start and stop it through a controlled runtime manager
-- [ ] Verify Android system services and package manager
-- [ ] Capture diagnostic logs
-
-### Milestone 3 — APK workflow
-
-- [ ] Select an APK from the desktop UI
-- [ ] Install it through Android Package Manager
-- [ ] Resolve and launch its main activity
-- [ ] Report install and launch failures clearly
-
-### Milestone 4 — Desktop integration and packaging
-
-- [ ] Integrate app display, input, audio, and clipboard
-- [ ] Implement bundled and first-run runtime provisioning
-- [ ] Create a relocatable portable distribution
-- [ ] Add repeatable smoke tests and release documentation
-
-## Engineering principles
-
-- Do not require a virtual machine.
-- Do not build or ship a guest Linux/Android kernel for the initial design.
-- Do not claim universal APK compatibility.
-- Detect host prerequisites before attempting runtime startup.
-- Keep privileged operations small, explicit, and auditable.
-- Respect upstream licenses and retain notices for all redistributed components.
-- Make runtime failures diagnosable from logs.
-
-## Repository layout
-
-See [portable runtime architecture](docs/architecture/portable-runtime.md), [host preflight details](docs/development/host-preflight.md), [source layout](src/README.md), and [test layout](tests/README.md).
+Current scripts automate the proven development-machine assembly path only. A clean WSL distribution still requires kernel, LXC, image and LXC configuration provisioning. A second-machine validation remains outstanding. ARM-only APKs, Play Services, DRM-dependent applications and universal compatibility are not promised. ANGLE + SwiftShader is software rendering, not hardware GPU acceleration.
 
 ## License
 
-No project license has been selected yet. Do not assume that this repository or its future binaries may be redistributed under an open-source license until one is explicitly chosen.
+No project license has been selected yet. Do not assume that this repository or future binaries may be redistributed under an open-source license until one is explicitly chosen.

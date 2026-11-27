@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "runtime": {
+    "id": "waydroid-lineageos-20-android-13-x86_64",
+    "status": "development-baseline",
+    "target": "wsl2-x86_64",
+    "androidVersion": "13",
+    "androidSdk": 33,
+    "abi": "x86_64",
+    "buildFingerprint": "waydroid/lineage_waydroid_x86_64/waydroid_x86_64:13/TQ3A.230901.001/eng.aleast.20260927.215901/test-keys"
+  },
+  "images": [
+    {"fileName":"system.img","format":"ext4","sha256":"30c87ee44412fee4f50173716a6bb7c6941d3021853f0adab4a249da8a9455ab"},
+    {"fileName":"vendor.img","format":"ext4","sha256":"5cc4267517ded28f1cf60a5d2b6e8b88b15d8520de1f55a39de7764e7929a877"}
+  ],
+  "graphics": {
+    "displayProtocol":"Wayland",
+    "hostIntegration":"WSLg",
+    "glesRenderer":"ANGLE",
+    "vulkanRenderer":"SwiftShader",
+    "hardwareGpuAccelerationVerified":false
+  },
+  "provenance": {
+    "upstreamProject":"Waydroid-derived LineageOS 20 userspace",
+    "downloadUrl":null,
+    "sourceRevision":"2026-09-27 development image build",
+    "licenseReview":"pending",
+    "redistributionApproved":false,
+    "notes":"Checksums identify the development machine's observed images. Original download URL, exact source revision, and redistribution terms must be recorded and reviewed before image redistribution or automated downloads."
+  },
+  "deliveryPolicy":{"imagesBundledInGit":false,"androidUserDataBundled":false,"imagesMustBeProvidedLocally":true}
+}
