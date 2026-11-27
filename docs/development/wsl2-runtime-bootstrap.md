@@ -13,6 +13,28 @@
 
 These scripts do not download images, create the custom WSL kernel, install LXC, or generate/replace the machine-specific LXC config.
 
+## First-time Ubuntu prerequisite check
+
+From Windows PowerShell, inspect the Windows/WSL installation without changing it:
+
+~~~powershell
+.\scripts\windows\Test-WslHost.ps1
+~~~
+
+Inside the target Ubuntu WSL2 distribution, run the default read-only check:
+
+~~~bash
+bash scripts/wsl2/provision-ubuntu.sh
+~~~
+
+To install the listed Ubuntu apt packages after reviewing the report:
+
+~~~bash
+bash scripts/wsl2/provision-ubuntu.sh --install
+~~~
+
+The package installer uses sudo/apt and is explicitly opt-in. It does not modify Windows features, `/etc/wsl.conf`, the running kernel, AppArmor policy, or the LXC config; it does not download Android images or touch Android data. It installs .NET 10 only if a .NET 10 apt package is already available from the distribution's configured package sources. If not, install the SDK using Microsoft's official Ubuntu instructions. Kernel and LXC configuration provisioning remain separate and must be based on the captured working baseline.
+
 ## Development-machine requirements
 
 Windows 11 x64, WSL2, WSLg, Ubuntu with systemd, custom WSL2 kernel with Binder IPC/BinderFS, cgroup v2, AppArmor, LXC 6.0.6, .NET 10 SDK, and the Waydroid-derived LineageOS 20 / Android 13 x86-64 system/vendor images.
