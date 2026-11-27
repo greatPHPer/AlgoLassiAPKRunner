@@ -61,10 +61,10 @@ The install mode uses apt and sudo for base tools. It deliberately does not inst
 The WSL2 configuration template is based on the captured working container directives. Preview it without changing the current LXC config:
 
 ~~~bash
-python3 scripts/wsl2/render-lxc-config.py \\
-  --container-name apkrunner-android \\
-  --runtime-root "$HOME/apkrunner-runtime" \\
-  --wslg-runtime-dir /mnt/wslg/runtime-dir \\
+python3 scripts/wsl2/render-lxc-config.py \
+  --container-name apkrunner-android \
+  --runtime-root "$HOME/apkrunner-runtime" \
+  --wslg-runtime-dir /mnt/wslg/runtime-dir \
   --output /tmp/apkrunner-android.config
 ~~~
 
