@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Stream an APK into Android Package Manager through LXC stdin.
+# Stream an APK into an Android Package Manager install session through LXC stdin.
 # The APK is never copied into the Android rootfs or committed to the repository.
 set -Eeuo pipefail
 
 CONTAINER_NAME="${APK_RUNNER_LXC_NAME:-apkrunner-android}"
 APK_FILE="${1:-}"
 
-die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+die() { printf 'ERROR: %s\\n' "$*" >&2; exit 1; }
 
 [[ -n "$APK_FILE" ]] || die "Usage: bash scripts/wsl2/install-apk.sh <path-to.apk>"
 [[ -f "$APK_FILE" && -r "$APK_FILE" ]] || die "APK file is missing or unreadable: $APK_FILE"
@@ -26,5 +26,37 @@ APK_SIZE="$(stat -c '%s' -- "$APK_FILE")"
 echo "Streaming $(basename -- "$APK_FILE") ($APK_SIZE bytes) to Android Package Manager..."
 echo "No temporary copy is created inside the Android container."
 
-sudo -n lxc-attach -n "$CONTAINER_NAME" -- \
-    /system/bin/pm install -r -S "$APK_SIZE" - < "$APK_FILE"
+# Android 13's `pm install` parser treats a bare "-" as an unknown option.
+# Stdin is supported by the install-session subcommand `install-write`.
+SESSION_OUTPUT="$(
+    sudo -n lxc-attach -n "$CONTAINER_NAME" -- /system/bin/pm install-create -r 2>&1
+)" || {
+    printf '%s\\n' "$SESSION_OUTPUT" >&2
+    die "Android Package Manager could not create an install session."
+}
+
+SESSION_ID="$(sed -nE 's/^Success: created install session \\[([0-9]+)\\]$/\\1/p' <<< "$SESSION_OUTPUT" | tail -n 1)"
+[[ "$SESSION_ID" =~ ^[0-9]+$ ]] || {
+    printf '%s\\n' "$SESSION_OUTPUT" >&2
+    die "Could not read the Android install session ID."
+}
+
+echo "Created Android install session $SESSION_ID."
+echo "Streaming APK bytes into the install session..."
+
+if ! sudo -n lxc-attach -n "$CONTAINER_NAME" -- \
+    /system/bin/pm install-write -S "$APK_SIZE" "$SESSION_ID" base - < "$APK_FILE"; then
+    sudo -n lxc-attach -n "$CONTAINER_NAME" -- \
+        /system/bin/pm install-abandon "$SESSION_ID" >/dev/null 2>&1 || true
+    die "Android Package Manager could not write the APK; the install session was abandoned."
+fi
+
+echo "Committing Android install session $SESSION_ID..."
+if ! sudo -n lxc-attach -n "$CONTAINER_NAME" -- \
+    /system/bin/pm install-commit "$SESSION_ID"; then
+    sudo -n lxc-attach -n "$CONTAINER_NAME" -- \
+        /system/bin/pm install-abandon "$SESSION_ID" >/dev/null 2>&1 || true
+    die "Android Package Manager could not commit the APK install session."
+fi
+
+echo "APK installation completed successfully."
