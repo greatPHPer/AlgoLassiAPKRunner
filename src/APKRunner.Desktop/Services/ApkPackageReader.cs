@@ -80,6 +80,19 @@ public static partial class ApkPackageReader
                 throw new InvalidDataException("The APK contains a malformed Android binary XML chunk.");
             }
 
+            if (type == XmlChunk && offset == 0)
+            {
+                // The XML document chunk wraps the following string-pool and
+                // node chunks. Advance past its header, not past the full document.
+                if (headerSize < 8 || chunkSize != bytes.Length)
+                {
+                    throw new InvalidDataException("The APK manifest XML document header is malformed.");
+                }
+
+                offset += headerSize;
+                continue;
+            }
+
             if (type == StringPoolChunk)
             {
                 strings = ReadStringPool(bytes, offset, headerSize, chunkSize);
@@ -139,11 +152,6 @@ public static partial class ApkPackageReader
                     throw new InvalidDataException("The APK manifest does not declare a package name.");
                 }
             }
-            else if (type == XmlChunk && offset == 0 && chunkSize < 8)
-            {
-                throw new InvalidDataException("The APK manifest XML header is malformed.");
-            }
-
             offset += chunkSize;
         }
 
