@@ -32,7 +32,7 @@ Release mounts after Android has stopped:
 bash scripts/wsl2/unmount-runtime.sh
 ~~~
 
-The scripts do not download/redistribute Android images, build/install the custom WSL kernel, install LXC, or generate the LXC config. Images and writable Android data stay outside Git. Image provenance and license review are pending. The scripts are experimental and validated only against the development machine.
+The scripts do not download/redistribute Android images, build/install the custom WSL kernel, or install LXC. A parameterized LXC template and preview renderer are included, but they do not replace an existing machine config automatically. Images and writable Android data stay outside Git. Image provenance and license review are pending. The scripts are experimental and validated only against the development machine.
 
 ### First-time host checks
 
