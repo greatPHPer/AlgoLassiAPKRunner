@@ -121,7 +121,7 @@ echo "Container state: $CONTAINER_STATE"
 echo "Container config: $LXC_CONFIG"
 if root_read test -r "$LXC_CONFIG"; then
     echo "Relevant LXC settings (paths are machine-specific):"
-    root_read grep -E '^(lxc\.rootfs\.path|lxc\.init\.cmd|lxc\.arch|lxc\.autodev|lxc\.mount\.auto|lxc\.mount\.entry|lxc\.environment|lxc\.apparmor\.profile|lxc\.apparmor\.allow_nesting|lxc\.pty\.max|lxc\.tty\.max|lxc\.cap\.drop|lxc\.cap\.keep)' "$LXC_CONFIG" 2>&1
+    root_read grep -E '^lxc\\.' "$LXC_CONFIG" 2>&1
 else
     echo "LXC config not readable or not found."
 fi
