@@ -6,7 +6,7 @@ A portable Linux desktop application for installing and launching Android APKs w
 
 ## Latest runtime proof of concept
 
-The reproducibility work is on [feature/wsl2-reproducible-bootstrap](https://github.com/greatPHPer/AlgoLassiAPKRunner/tree/feature/wsl2-reproducible-bootstrap). On 2026-11-26, a Waydroid-derived LineageOS Android 13 x86-64 userspace booted in LXC inside WSL2, reached sys.boot_completed=1, and displayed an interactive Wayland desktop through WSLg. The collected baseline records waydroid.open_windows=1, keyboard/pointer input, F-Droid installed in persistent Android data, and ANGLE with SwiftShader software rendering.
+The reproducibility work is on [feature/wsl2-reproducible-bootstrap](https://github.com/greatPHPer/AlgoLassiAPKRunner/tree/feature/wsl2-reproducible-bootstrap). On 2026-11-26, a Waydroid-derived LineageOS Android 13 x86-64 userspace booted in LXC inside WSL2, reached sys.boot_completed=1, and displayed an interactive Wayland desktop through WSLg. On 2026-11-27, the repository's start-runtime.sh completed a fresh host preparation, filesystem assembly, Android cold start, and WSLg window readiness check with exit code 0. The collected baseline records waydroid.open_windows=1, keyboard/pointer input, F-Droid installed in persistent Android data, and ANGLE with SwiftShader software rendering.
 
 See [WSLg Android runtime proof of concept](docs/development/wslg-android-runtime-poc.md), [WSL2 reproducibility baseline](docs/development/wsl2-reproducibility-baseline.md), and [experimental WSL2 runtime bootstrap](docs/development/wsl2-runtime-bootstrap.md).
 
