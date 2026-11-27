@@ -76,6 +76,28 @@ sudo python3 scripts/wsl2/render-lxc-config.py \
 
 Do not run the write command over the existing development config. If a config already exists and differs from the template output, the renderer stops and asks for manual review. The template preserves the known-good development container's capabilities, cgroup device allowlist, Binder mounts, input tmpfs, and WSLg bind. Because it retains broad capabilities including sys_admin and net_admin, treat it as a compatibility baseline for the recorded WSL2 environment, not as a least-privilege profile or a general-purpose Linux configuration. The referenced /etc/lxc/default.conf is supplied by the LXC package and must exist on the target host.
 
+## App-only APK window mode (experimental)
+
+Waydroid exposes `persist.waydroid.multi_windows` to enable integration of Android app surfaces as separate desktop windows. The property is persistent and its display effect takes effect after restarting the Android session/container. APK Runner has an opt-in path that preserves full-UI mode as the default:
+
+~~~bash
+# Run while Android is boot-complete and RUNNING.
+bash scripts/wsl2/configure-window-mode.sh app-only
+
+# Restart the container; this retains the mounted filesystems and persistent /data.
+bash scripts/wsl2/stop-runtime.sh
+APK_RUNNER_DESKTOP_MODE=app-only bash scripts/wsl2/start-runtime.sh
+
+# Launch the development test package.
+bash scripts/wsl2/launch-apk.sh org.fdroid.fdroid
+~~~
+
+The launcher verifies that the package is installed, resolves its MAIN/LAUNCHER activity, sets `waydroid.active_apps`, launches the activity, applies `immersive.full=*` in Android's global policy setting, and waits for the Wayland window count. This is an experimental integration path and has not yet been validated end-to-end on this custom LXC/WSLg image. If the app window does not appear, collect the LXC log, Android logcat, `waydroid.open_windows`, and composer properties before changing any rendering options.
+
+To return to the full Android UI, run `bash scripts/wsl2/configure-window-mode.sh full-ui` while Android is running, then stop and start with the default mode. The configuration script never restarts the container automatically.
+
+The Android framework/container still runs in the background. App-only mode is intended to hide the full Android launcher interface, not to run APKs without Android services.
+
 ## Development-machine requirements
 
 Windows 11 x64, WSL2, WSLg, Ubuntu with systemd, custom WSL2 kernel with Binder IPC/BinderFS, cgroup v2, AppArmor, LXC 6.0.6, .NET 10 SDK, and the Waydroid-derived LineageOS 20 / Android 13 x86-64 system/vendor images.
