@@ -56,7 +56,11 @@ public static partial class ApkPackageReader
 
     private static bool LooksLikeTextXml(byte[] bytes)
     {
-        var index = bytes.AsSpan().StartsWith([0xEF, 0xBB, 0xBF]) ? 3 : 0;
+        var hasUtf8Bom = bytes.Length >= 3
+            && bytes[0] == 0xEF
+            && bytes[1] == 0xBB
+            && bytes[2] == 0xBF;
+        var index = hasUtf8Bom ? 3 : 0;
         while (index < bytes.Length && char.IsWhiteSpace((char)bytes[index]))
         {
             index++;
