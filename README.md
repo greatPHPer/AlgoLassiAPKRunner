@@ -48,6 +48,14 @@ Then, inside the target Ubuntu WSL2 distribution, run the read-only prerequisite
 bash scripts/wsl2/provision-ubuntu.sh
 ~~~
 
+Capture the currently working custom kernel and its source/build inputs before attempting a new-machine kernel build:
+
+~~~bash
+bash scripts/wsl2/collect-kernel-baseline.sh
+~~~
+
+This read-only report fingerprints the active kernel config, kernel source Git revision, and the kernel/modules files referenced by Windows `.wslconfig`. It deliberately omits local absolute paths and does not change WSL or Android state.
+
 After reviewing the report, optionally install the supported Ubuntu packages:
 
 ~~~bash
