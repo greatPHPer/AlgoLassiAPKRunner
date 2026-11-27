@@ -67,7 +67,7 @@
                        IsIndeterminate="True" IsVisible="False" />
         </Grid>
         <TextBox Grid.Row="1" x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True"
-                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                 TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
                  Background="#0B1220" BorderThickness="0" FontFamily="monospace"
                  FontSize="12" />
       </Grid>
