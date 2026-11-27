@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 MODE="check"
-EXPECTED_LXC_VERSION="${APK_RUNNER_EXPECTED_LXC_VERSION:-6.0.6}"
+EXPECTED_LXC_VERSION="6.0.6"
 case "${1:-}" in
     "")
         ;;
@@ -21,7 +21,7 @@ Usage:
 Modes:
   --check-only  Read-only prerequisite report (default).
   --install     Install missing Ubuntu packages and the Ubuntu LXC package whose
-                candidate version matches the pinned LXC ${EXPECTED_LXC_VERSION}.
+                candidate version matches the pinned LXC 6.0.6.
                 Does not configure WSL, replace the kernel, generate LXC config,
                 download Android images, or start/stop the Android container.
 HELP
@@ -250,23 +250,26 @@ if [[ "$MODE" == "install" ]]; then
     echo "========== INSTALL UBUNTU PACKAGES =========="
     run_root apt-get update
 
-    LXC_CANDIDATE="$(lxc_apt_candidate)"
-    if ! lxc_candidate_matches_baseline "$LXC_CANDIDATE"; then
-        echo "Refusing package installation: the configured Ubuntu apt candidate for lxc ('$LXC_CANDIDATE') does not match the required LXC $EXPECTED_LXC_VERSION baseline." >&2
-        echo "Enable the Ubuntu repository that provides the supported LXC package, then review apt-cache policy lxc." >&2
-        exit 2
-    fi
-
     INSTALLED_LXC_VERSION=""
     if command -v lxc-start >/dev/null 2>&1; then
         INSTALLED_LXC_VERSION="$(lxc-start --version 2>/dev/null || true)"
     fi
-    if [[ -n "$INSTALLED_LXC_VERSION" && "$INSTALLED_LXC_VERSION" != "$EXPECTED_LXC_VERSION" ]]; then
+
+    INSTALL_PACKAGES=("${REQUIRED_PACKAGES[@]}")
+    if [[ "$INSTALLED_LXC_VERSION" == "$EXPECTED_LXC_VERSION" ]]; then
+        echo "Existing LXC $INSTALLED_LXC_VERSION matches the baseline; leaving it unchanged."
+    elif [[ -n "$INSTALLED_LXC_VERSION" ]]; then
         echo "Refusing to replace installed LXC $INSTALLED_LXC_VERSION automatically. Remove or reconcile that installation manually, then rerun this script." >&2
         exit 2
-    fi
-
-    INSTALL_PACKAGES=("${REQUIRED_PACKAGES[@]}" "lxc=$LXC_CANDIDATE")
+    else
+        LXC_CANDIDATE="$(lxc_apt_candidate)"
+        if ! lxc_candidate_matches_baseline "$LXC_CANDIDATE"; then
+            echo "Refusing package installation: the configured Ubuntu apt candidate for lxc ('$LXC_CANDIDATE') does not match the required LXC $EXPECTED_LXC_VERSION baseline." >&2
+            echo "Enable the Ubuntu repository that provides the supported LXC package, then review apt-cache policy lxc." >&2
+            exit 2
+        fi
+        INSTALL_PACKAGES+=("lxc=$LXC_CANDIDATE")
+        fi
     if ! has_dotnet_10 && apt-cache show dotnet-sdk-10.0 >/dev/null 2>&1; then
         INSTALL_PACKAGES+=(dotnet-sdk-10.0)
         echo "A configured apt source provides dotnet-sdk-10.0; it will also be installed."
