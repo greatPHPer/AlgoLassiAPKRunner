@@ -34,6 +34,28 @@ bash scripts/wsl2/unmount-runtime.sh
 
 The scripts do not download/redistribute Android images, build/install the custom WSL kernel, install LXC, or generate the LXC config. Images and writable Android data stay outside Git. Image provenance and license review are pending. The scripts are experimental and validated only against the development machine.
 
+### First-time host checks
+
+From Windows PowerShell 5.1, run the read-only host report:
+
+~~~powershell
+.\scripts\windows\Test-WslHost.ps1
+~~~
+
+Then, inside the target Ubuntu WSL2 distribution, run the read-only prerequisite report:
+
+~~~bash
+bash scripts/wsl2/provision-ubuntu.sh
+~~~
+
+After reviewing the report, optionally install the supported Ubuntu packages:
+
+~~~bash
+bash scripts/wsl2/provision-ubuntu.sh --install
+~~~
+
+The install mode uses apt and sudo. It does not edit Windows/WSL settings, replace the kernel, generate an LXC config, download Android images, or start/stop the Android container. .NET 10 is installed only when an apt source already configured on the distribution provides `dotnet-sdk-10.0`; otherwise follow the official Microsoft installation instructions. These first-pass checks are not yet a clean-machine compatibility certification.
+
 ## Product goal
 
 1. Launch APK Runner.
