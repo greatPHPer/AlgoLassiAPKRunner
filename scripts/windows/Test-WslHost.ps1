@@ -62,6 +62,7 @@ if (-not $wsl) {
 }
 else {
     Write-Check PASS "wsl.exe found at $($wsl.Source)"
+
     Write-Host ""
     Write-Host "--- wsl.exe --status ---"
     & wsl.exe --status 2>&1 | ForEach-Object { Write-Host $_ }
@@ -72,38 +73,29 @@ else {
     $listExitCode = $LASTEXITCODE
     $listOutput | ForEach-Object { Write-Host $_ }
 
-    # WSL's console output can contain embedded NUL characters in Windows PowerShell 5.1.
+    # WSL's console output can include NUL characters in Windows PowerShell 5.1.
     $listText = (($listOutput | ForEach-Object { [string]$_ }) -join [Environment]::NewLine)
     $listText = $listText.Replace([string][char]0, "")
-    $wsl2Rows = @(
-        $listText -split "`r?`n" |
-            Where-Object { $_ -match '^\s*\*?\s*\S+\s+\S+\s+2\s*
+    $wsl2Names = @()
 
-    Write-Host ""
-    Write-Host "--- wsl.exe --version (optional) ---"
-    & wsl.exe --version 2>&1 | ForEach-Object { Write-Host $_ }
-}
+    foreach ($line in ($listText -split '[\r\n]+')) {
+        $cleanLine = $line.Trim()
+        if ($cleanLine.StartsWith("*")) {
+            $cleanLine = $cleanLine.Substring(1).Trim()
+        }
 
-Write-Host ""
-Write-Host "========== SUMMARY =========="
-Write-Host "Blocked checks: $script:Failures"
-Write-Host "Warnings: $script:Warnings"
-Write-Host "Next: run scripts/wsl2/provision-ubuntu.sh inside the target Ubuntu WSL2 distribution."
-Write-Host "This preflight did not enable Windows features, install WSL, or modify any configuration."
-
-if ($script:Failures -gt 0) {
-    exit 2
-}
-exit 0
- }
-    )
+        $parts = @($cleanLine -split '\s+' | Where-Object { $_ -ne "" })
+        if ($parts.Count -ge 3 -and $parts[$parts.Count - 1] -eq "2") {
+            $nameParts = $parts[0..($parts.Count - 3)]
+            $wsl2Names += ($nameParts -join " ")
+        }
+    }
 
     if ($listExitCode -ne 0) {
         Write-Check WARN "Could not enumerate WSL distributions. Run 'wsl --list --verbose' manually."
     }
-    elseif ($wsl2Rows.Count -gt 0) {
-        $names = $wsl2Rows | ForEach-Object { (($_ -replace '^\s*\*?\s*', '') -split '\s+')[0] }
-        Write-Check PASS ("WSL2 distribution(s) detected: " + ($names -join ", "))
+    elseif ($wsl2Names.Count -gt 0) {
+        Write-Check PASS ("WSL2 distribution(s) detected: " + ($wsl2Names -join ", "))
     }
     else {
         Write-Check WARN "No WSL2 distribution was clearly identified. Install an Ubuntu distribution and confirm VERSION 2."
