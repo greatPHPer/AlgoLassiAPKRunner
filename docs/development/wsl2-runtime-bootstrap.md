@@ -1,6 +1,10 @@
 # WSL2 runtime bootstrap (experimental)
 
-**Status: validated on one Windows 11 + WSL2 + WSLg development machine on 2026-11-26. Not a portable release or a clean-machine installation claim.**
+**Status: automated cold start validated on one Windows 11 + WSL2 + WSLg development machine on 2026-11-27. Not a portable release or a clean-machine installation claim.**
+
+## What is automated and verified (2026-11-27)
+
+The complete `scripts/wsl2/start-runtime.sh` path was run with the container stopped and the runtime filesystems unmounted. It completed successfully with exit code 0, created a fresh OverlayFS work directory, prepared BinderFS/SecurityFS and AppArmor, mounted the system/vendor images and persistent /data, and reported `sys.boot_completed=1`, `waydroid.active_apps=Waydroid`, and `waydroid.open_windows=1`. The Android desktop appeared for the user. This is a successful repeatable development-machine cold-start test, not a second-machine test.
 
 ## What is automated
 
@@ -58,7 +62,9 @@ python3 scripts/wsl2/render-lxc-config.py \
   --output "$RENDERED" --write
 python3 scripts/wsl2/compare-lxc-config.py \
   "$RENDERED" /var/lib/lxc/apkrunner-android/config
-~~~ For a new LXC container, after reviewing the generated content, an administrator can create the target config with:
+~~~
+
+For a new LXC container, after reviewing the generated content, an administrator can create the target config with:
 
 ~~~bash
 sudo python3 scripts/wsl2/render-lxc-config.py \
@@ -140,6 +146,8 @@ All four expected mounts already active: validate and reuse. Partial mount state
 After WSL shutdown, active mounts are gone but image files, overlay data and Android /data remain. Run start-runtime.sh in a new WSLg session.
 
 ## Remaining work and limits
+
+- Offline regression tests have been added for preview-only rendering, explicit writes, no-overwrite behavior, idempotence, validation, and semantic comparison; run them with `python3 -m unittest discover -s tests/wsl2 -v`.
 
 - Not tested on a clean WSL distribution or another computer.
 - Kernel build/install and LXC installation are not automated.
