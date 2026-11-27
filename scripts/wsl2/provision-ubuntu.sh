@@ -269,13 +269,13 @@ if [[ "$MODE" == "install" ]]; then
             exit 2
         fi
         INSTALL_PACKAGES+=("lxc=$LXC_CANDIDATE")
-        fi
+        echo "Pinned LXC package candidate: $LXC_CANDIDATE (upstream LXC $EXPECTED_LXC_VERSION)"
+    fi
     if ! has_dotnet_10 && apt-cache show dotnet-sdk-10.0 >/dev/null 2>&1; then
         INSTALL_PACKAGES+=(dotnet-sdk-10.0)
         echo "A configured apt source provides dotnet-sdk-10.0; it will also be installed."
     fi
 
-    echo "Pinned LXC package candidate: $LXC_CANDIDATE (upstream LXC $EXPECTED_LXC_VERSION)"
     printf '  - %s\n' "${INSTALL_PACKAGES[@]}"
     run_root apt-get install -y --no-install-recommends "${INSTALL_PACKAGES[@]}"
 fi
