@@ -170,12 +170,10 @@ check_environment() {
 
 REQUIRED_PACKAGES=(
     apparmor
-    apparmor-utils
     ca-certificates
     curl
     e2fsprogs
     git
-    jq
     python3
     uidmap
     util-linux
