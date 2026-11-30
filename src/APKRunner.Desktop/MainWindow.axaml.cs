@@ -221,6 +221,24 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
+        if (!OperatingSystem.IsLinux())
+        {
+            AppendLog("In-app sudo authorization is available only on Linux/WSL2.");
+            return false;
+        }
+
+        try
+        {
+            File.SetUnixFileMode(
+                helperPath,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            AppendLog($"Could not make the temporary sudo askpass helper executable: {ex.Message}");
+            return false;
+        }
+
         var password = await RequestSudoPasswordAsync();
         if (password is null)
         {
