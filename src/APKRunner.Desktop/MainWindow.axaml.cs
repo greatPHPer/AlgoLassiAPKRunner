@@ -13,6 +13,7 @@ public sealed partial class MainWindow : Window
     private string? _selectedApkPath;
     private string? _selectedPackageName;
     private bool _busy;
+    private SudoAskPassServer? _sudoAskPassServer;
 
     public MainWindow()
     {
@@ -180,6 +181,7 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            await EndSudoAuthorizationAsync();
             SetBusy(false);
         }
     }
@@ -207,10 +209,16 @@ public sealed partial class MainWindow : Window
 
     private async Task<bool> EnsureSudoAuthorizationAsync()
     {
-        var existingAuthorization = await RunCommandAsync("sudo", ["-n", "-v"]);
-        if (existingAuthorization.Success)
+        if (_sudoAskPassServer is not null)
         {
             return true;
+        }
+
+        var helperPath = GetSudoAskPassHelperPath();
+        if (!File.Exists(helperPath))
+        {
+            AppendLog($"Sudo askpass helper is missing: {helperPath}");
+            return false;
         }
 
         var password = await RequestSudoPasswordAsync();
@@ -220,83 +228,49 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        AppendLog("Requesting temporary Ubuntu sudo authorization…");
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "sudo",
-            WorkingDirectory = _repositoryRoot,
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        startInfo.ArgumentList.Add("-S");
-        startInfo.ArgumentList.Add("-p");
-        startInfo.ArgumentList.Add(string.Empty);
-        startInfo.ArgumentList.Add("-v");
-
-        using var process = new Process { StartInfo = startInfo };
-        if (!process.Start())
-        {
-            AppendLog("Could not start sudo for authorization.");
-            return false;
-        }
-
-        var standardOutputTask = process.StandardOutput.ReadToEndAsync();
-        var standardErrorTask = process.StandardError.ReadToEndAsync();
-
+        SudoAskPassServer? server = null;
         try
         {
-            await process.StandardInput.WriteLineAsync(password);
-            await process.StandardInput.FlushAsync();
-        }
-        finally
-        {
-            process.StandardInput.Dispose();
+            server = new SudoAskPassServer(password);
             password = string.Empty;
-        }
+            await server.StartAsync();
+            _sudoAskPassServer = server;
 
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            try
+            var validation = await RunCommandAsync("sudo", ["-A", "-v"]);
+            if (!validation.Success)
             {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync();
-                }
-            }
-            catch
-            {
-                // Preserve the timeout result.
+                AppendCommandOutput(validation);
+                AppendLog("Sudo authorization failed. Check the Ubuntu password and confirm that this Linux user has sudo permissions.");
+                await EndSudoAuthorizationAsync();
+                return false;
             }
 
-            _ = await standardOutputTask;
-            _ = await standardErrorTask;
-            AppendLog("Sudo authorization timed out.");
+            AppendLog("Sudo authorization succeeded for this operation. The password remains in memory only.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (server is not null)
+            {
+                await server.DisposeAsync();
+            }
+            _sudoAskPassServer = null;
+            AppendLog($"Could not initialize the temporary sudo authorization channel: {ex.Message}");
             return false;
         }
+    }
 
-        _ = await standardOutputTask;
-        var error = (await standardErrorTask).Trim();
-        if (process.ExitCode != 0)
+    private string GetSudoAskPassHelperPath() =>
+        Path.Combine(_repositoryRoot, "scripts", "sudo-askpass.py");
+
+    private async Task EndSudoAuthorizationAsync()
+    {
+        var server = _sudoAskPassServer;
+        _sudoAskPassServer = null;
+        if (server is not null)
         {
-            AppendLog("Sudo authorization failed. Check the Ubuntu password and confirm that this Linux user has sudo permissions.");
-            if (!string.IsNullOrWhiteSpace(error))
-            {
-                AppendLog(error);
-            }
-            return false;
+            await server.DisposeAsync();
         }
-
-        AppendLog("Sudo authorization succeeded. APK Runner did not save the password.");
-        return true;
     }
 
     private async Task<string?> RequestSudoPasswordAsync()
@@ -312,7 +286,7 @@ public sealed partial class MainWindow : Window
 
         var message = new TextBlock
         {
-            Text = "APK Runner needs temporary administrator authorization to manage the Android container. Enter your Ubuntu password. The password is sent directly to sudo and is not saved or written to the activity log.",
+            Text = "APK Runner needs temporary administrator authorization to manage the Android container. Enter your Ubuntu password. The password is held in memory for this operation and supplied to the local sudo askpass helper only when a privileged command requests it. It is not saved or written to the activity log.",
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             MaxWidth = 390
         };
@@ -446,7 +420,56 @@ public sealed partial class MainWindow : Window
             throw new FileNotFoundException($"Required runtime script was not found: {scriptPath}");
         }
 
-        var result = await RunCommandAsync("bash", [scriptPath, .. arguments]);
+        if (_sudoAskPassServer is null)
+        {
+            throw new InvalidOperationException("Sudo authorization has not been initialized for this runtime operation.");
+        }
+
+        const string sudoWrapper = """
+            sudo() {
+                local -a sudo_arguments=()
+                while (($#)); do
+                    case "$1" in
+                        -n|-A) shift ;;
+                        *) sudo_arguments+=("$1"); shift ;;
+                    esac
+                done
+                command sudo -A "${sudo_arguments[@]}"
+            }
+            export -f sudo
+            exec bash "$@"
+            """;
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "bash",
+            WorkingDirectory = _repositoryRoot,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        startInfo.Environment["SUDO_ASKPASS"] = GetSudoAskPassHelperPath();
+        startInfo.Environment["APK_RUNNER_SUDO_SOCKET"] = _sudoAskPassServer.SocketPath;
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add(sudoWrapper);
+        startInfo.ArgumentList.Add("apk-runner-script");
+        startInfo.ArgumentList.Add(scriptPath);
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start())
+        {
+            return new CommandResult(-1, "", "Could not start the APK Runner helper script.");
+        }
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var result = new CommandResult(process.ExitCode, await stdoutTask, await stderrTask);
         AppendCommandOutput(result);
         return result;
     }
@@ -463,9 +486,30 @@ public sealed partial class MainWindow : Window
             CreateNoWindow = true
         };
 
-        foreach (var argument in arguments)
+        if (_sudoAskPassServer is not null)
         {
-            startInfo.ArgumentList.Add(argument);
+            startInfo.Environment["SUDO_ASKPASS"] = GetSudoAskPassHelperPath();
+            startInfo.Environment["APK_RUNNER_SUDO_SOCKET"] = _sudoAskPassServer.SocketPath;
+        }
+
+        if (string.Equals(Path.GetFileName(executable), "sudo", StringComparison.Ordinal)
+            && _sudoAskPassServer is not null)
+        {
+            startInfo.ArgumentList.Add("-A");
+            foreach (var argument in arguments)
+            {
+                if (argument is not "-n" and not "-A")
+                {
+                    startInfo.ArgumentList.Add(argument);
+                }
+            }
+        }
+        else
+        {
+            foreach (var argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
         }
 
         using var process = new Process { StartInfo = startInfo };
