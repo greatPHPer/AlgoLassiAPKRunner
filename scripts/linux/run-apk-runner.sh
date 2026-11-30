@@ -10,7 +10,8 @@ PROJECT="$REPO_ROOT/src/APKRunner.Desktop/APKRunner.Desktop.csproj"
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [[ "$EUID" -ne 0 ]] || die "Do not launch the desktop UI as root. Run it from your normal Wayland user session."
-[[ -f "$PROJECT" ]] || die "Desktop project not found: $PROJECT"
+[[ -f "$APP_DLL" || -f "$PROJECT" ]] ||
+    die "Neither a published desktop assembly nor the desktop project was found in $REPO_ROOT."
 
 echo "========== NATIVE LINUX PREFLIGHT =========="
 bash "$SCRIPT_DIR/check-host.sh"
