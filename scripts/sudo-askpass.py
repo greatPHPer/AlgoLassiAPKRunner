@@ -7,11 +7,11 @@ import sys
 
 
 def main() -> int:
-    socket_path = os.environ.get("APK_RUNNER_SUDO_SOCKET")
+    socket_path = sys.argv[1] if len(sys.argv) > 1 else ""
     if not socket_path:
         return 1
 
-    prompt = sys.argv[1] if len(sys.argv) > 1 else ""
+    prompt = sys.argv[2] if len(sys.argv) > 2 else ""
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
             connection.settimeout(20)
