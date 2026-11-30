@@ -222,10 +222,10 @@ public sealed partial class MainWindow : Window
             return new RuntimeSnapshot(false, false, false, false, null, null, state.StandardError.Trim());
         }
 
-        var containerState = state.StandardOutput.Trim();
-        if (!string.Equals(containerState, "RUNNING", StringComparison.OrdinalIgnoreCase))
+        var lxcContainerState = state.StandardOutput.Trim();
+        if (!string.Equals(lxcContainerState, "RUNNING", StringComparison.OrdinalIgnoreCase))
         {
-            return new RuntimeSnapshot(true, false, false, false, containerState, null, null);
+            return new RuntimeSnapshot(true, false, false, false, lxcContainerState, null, null);
         }
 
         var boot = await GetAndroidPropertyAsync(container, "sys.boot_completed");
@@ -237,7 +237,7 @@ public sealed partial class MainWindow : Window
             true,
             boot.StandardOutput.Trim() == "1",
             multi.StandardOutput.Trim() == "true",
-            containerState,
+            lxcContainerState,
             windows.StandardOutput.Trim(),
             null);
     }
@@ -382,7 +382,7 @@ public sealed partial class MainWindow : Window
         }
 
         throw new DirectoryNotFoundException(
-            "Could not locate the APK Runner repository. Launch with scripts/wsl2/run-apk-runner.sh from the repository checkout.");
+            "Could not locate the APK Runner repository. Launch with scripts/linux/run-apk-runner.sh on native Linux or scripts/wsl2/run-apk-runner.sh inside WSL2.");
     }
 
     private sealed record CommandResult(int ExitCode, string StandardOutput, string StandardError)
