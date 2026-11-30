@@ -27,7 +27,7 @@ RESIZE_INTERVAL_MS="${APK_RUNNER_RESIZE_INTERVAL_MS:-}"
 RESIZE_PROPERTY="persist.waydroid.resize_interval_ms"
 ROOTFS="${APK_RUNNER_ROOTFS:-${APK_RUNNER_RUNTIME_ROOT:-$HOME/apkrunner-runtime}/rootfs}"
 
-die(){ printf 'ERROR: %s\\n' "$*" >&2; exit 1; }
+die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 case "$DESKTOP_MODE" in
     full-ui|app-only) ;;
     *) die "APK_RUNNER_DESKTOP_MODE must be 'full-ui' or 'app-only'." ;;
@@ -46,7 +46,7 @@ command -v dotnet >/dev/null 2>&1 || die ".NET 10 runtime/command not found."
 if [[ -x "$RUNTIME_APP" ]]; then
     RUNTIME_COMMAND=("$RUNTIME_APP")
 elif [[ -f "$RUNTIME_PROJECT" ]]; then
-    dotnet --list-sdks 2>/dev/null | grep -qE '^10\\.' ||
+    dotnet --list-sdks 2>/dev/null | grep -qE '^10\.' ||
         die "The source checkout requires the .NET 10 SDK; the packaged Runtime AppHost is not present."
     RUNTIME_COMMAND=(dotnet run --project "$RUNTIME_PROJECT" -c Release --)
 else
