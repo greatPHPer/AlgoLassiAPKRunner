@@ -1,6 +1,6 @@
 # AlgoLassi APK Runner
 
-A portable Linux desktop application for installing and launching Android APKs without a traditional virtual machine.
+A Linux desktop APK launcher with a native Waydroid backend and an experimental Windows + WSL2 backend.
 
 > **Status: interactive Android 13 proof of concept validated on one Windows 11 + WSL2 + WSLg development machine. Experimental WSL2 bootstrap scripts are checked in, but this is not yet a portable release and has not been validated on a clean machine.**
 
@@ -107,7 +107,9 @@ Environment variables remain available for one-off overrides when no repository 
 
 ### App-only desktop mode (experimental)
 
-The default startup remains the validated full Android UI. To try individual APK windows, first enable Waydroid's persistent multi-window property while Android is running:
+The generic `start-runtime.sh` command still defaults to the full Android UI for manual runtime diagnostics. The APK Runner desktop button uses `start-apk-runner-session.sh`, which now performs a quiet bootstrap, enables Waydroid's persistent multi-window property, clears any stale full-desktop launcher request, and restarts directly into app-only mode without intentionally opening the Android launcher window.
+
+To configure app-only mode manually, first enable Waydroid's persistent multi-window property while Android is running:
 
 ~~~bash
 bash scripts/wsl2/configure-window-mode.sh app-only
@@ -137,6 +139,30 @@ bash scripts/wsl2/start-runtime.sh
 ~~~
 
 Changing the persistent property does not restart the live container. The stop/start is required to let the compositor adopt the selected window mode. The scripts do not uninstall apps or erase Android data.
+
+## Native Linux desktop backend (experimental)
+
+On a native Linux desktop, APK Runner integrates with an existing **Waydroid** installation. Waydroid owns the LXC container, Android images, Binder devices, host graphics integration and Wayland session. APK Runner provides the desktop APK picker, package detection, install and launch workflow.
+
+The first target is x86-64 Linux running a Wayland desktop. Ubuntu is the initial test target; this source branch has not yet been validated on a separate native Linux machine. Do not treat every distribution or desktop compositor as supported until it has passed the native-host test matrix.
+
+1. Install and initialize Waydroid by following the [official installation instructions](https://docs.waydro.id/usage/install-on-desktops). APK Runner does not install Waydroid, download Android images, or reset an existing Waydroid installation.
+2. Log in to a Wayland desktop session.
+3. Run the read-only host check:
+
+~~~bash
+bash scripts/linux/check-host.sh
+~~~
+
+4. Launch APK Runner from a terminal so it can obtain sudo authorization for the Waydroid container service:
+
+~~~bash
+bash scripts/linux/run-apk-runner.sh
+~~~
+
+The launcher asks for sudo authentication before opening the GUI. The app uses `waydroid container start`, the current user's Waydroid session, and the upstream `waydroid app install` / `waydroid app launch` commands. App-only desktop windows are enabled with Waydroid's `persist.waydroid.multi_windows` property. The session is restarted only when that property needs to be enabled.
+
+The native backend does not alter Waydroid's system/vendor images, remove Android data, change kernel modules, or bypass AppArmor. It expects Waydroid to be installed and initialized first. Review the [native Linux backend notes](docs/development/native-linux-waydroid-backend.md) before testing.
 
 ## Ubuntu desktop APK picker (experimental)
 

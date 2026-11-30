@@ -2,7 +2,7 @@ name: Build and test
 
 on:
   push:
-    branches: [main, feature/wsl2-reproducible-bootstrap, feature/ubuntu-apk-picker-ui]
+    branches: [main, feature/wsl2-reproducible-bootstrap, feature/ubuntu-apk-picker-ui, feature/native-linux-waydroid-backend]
   pull_request:
   workflow_dispatch:
 
@@ -35,12 +35,15 @@ jobs:
       - name: Run WSL2 helper regression tests
         run: python3 -m unittest discover -s tests/wsl2 -v
 
-      - name: Validate WSL2 bootstrap scripts
+      - name: Validate Linux and WSL2 shell helpers
         run: |
-          for script in scripts/wsl2/*.sh; do
+          for script in scripts/wsl2/*.sh scripts/linux/*.sh; do
             bash -n "$script"
           done
-          python3 -m py_compile scripts/wsl2/*.py tests/wsl2/*.py
+          python3 -m py_compile scripts/sudo-askpass.py scripts/wsl2/*.py tests/wsl2/*.py tests/linux/*.py
+
+      - name: Test native Linux Waydroid helpers
+        run: python3 -m unittest discover -s tests/linux -v
 
       - name: Run Linux host preflight (JSON)
         run: dotnet run --project src/APKRunner.HostProbe/APKRunner.HostProbe.csproj --configuration Release --no-build -- --json

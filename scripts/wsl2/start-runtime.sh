@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Prepare WSL host, assemble filesystems, start Android, and open WSLg desktop.
+# Packaged builds use the bundled Runtime AppHost; source checkouts use dotnet run.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
@@ -15,7 +16,8 @@ if [[ -f "$RUNTIME_ENV_FILE" ]]; then
     set +a
 fi
 
-PROJECT="$REPO_ROOT/src/APKRunner.Runtime/APKRunner.Runtime.csproj"
+RUNTIME_APP_DLL="$REPO_ROOT/app/runtime/APKRunner.Runtime.dll"
+RUNTIME_PROJECT="$REPO_ROOT/src/APKRunner.Runtime/APKRunner.Runtime.csproj"
 CONTAINER_NAME="${APK_RUNNER_LXC_NAME:-apkrunner-android}"
 LXC_CONFIG="${APK_RUNNER_LXC_CONFIG:-/var/lib/lxc/$CONTAINER_NAME/config}"
 WSLG_RUNTIME_DIR="${APK_RUNNER_WSLG_RUNTIME_DIR:-/mnt/wslg/runtime-dir}"
@@ -27,8 +29,8 @@ ROOTFS="${APK_RUNNER_ROOTFS:-${APK_RUNNER_RUNTIME_ROOT:-$HOME/apkrunner-runtime}
 
 die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 case "$DESKTOP_MODE" in
-    full-ui|app-only) ;;
-    *) die "APK_RUNNER_DESKTOP_MODE must be 'full-ui' or 'app-only'." ;;
+    full-ui|app-only|bootstrap-app-only) ;;
+    *) die "APK_RUNNER_DESKTOP_MODE must be 'full-ui', 'app-only', or 'bootstrap-app-only'." ;;
 esac
 if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
     [[ "$RESIZE_INTERVAL_MS" =~ ^[0-9]{1,5}$ ]] ||
@@ -37,8 +39,26 @@ if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
         die "APK_RUNNER_RESIZE_INTERVAL_MS must be an integer from 0 to 60000."
 fi
 grep -qiE 'microsoft|wsl' /proc/sys/kernel/osrelease || die "WSL2 is required."
-[[ -f "$PROJECT" ]] || die "Runtime project not found: $PROJECT"
-command -v dotnet >/dev/null 2>&1 || die ".NET command not found."
+command -v dotnet >/dev/null 2>&1 || die ".NET 10 runtime/command not found."
+
+# Invoke the packaged runtime controller assembly through dotnet. CloudRunner
+# explicitly marks only the selected desktop entrypoint executable; using the
+# DLL here avoids depending on ZIP/DrvFS preserving the runtime AppHost mode.
+# Source checkouts retain the SDK-based fallback for development.
+if [[ -f "$RUNTIME_APP_DLL" ]]; then
+    RUNTIME_COMMAND=(dotnet "$RUNTIME_APP_DLL")
+elif [[ -f "$RUNTIME_PROJECT" ]]; then
+    dotnet --list-sdks 2>/dev/null | grep -qE '^10\.' ||
+        die "The source checkout requires the .NET 10 SDK; the packaged runtime assembly is not present."
+    RUNTIME_COMMAND=(dotnet run --project "$RUNTIME_PROJECT" -c Release --)
+else
+    die "Runtime controller is missing. Expected bundled assembly at $RUNTIME_APP_DLL or source project at $RUNTIME_PROJECT."
+fi
+
+run_runtime() {
+    "${RUNTIME_COMMAND[@]}" "$@"
+}
+
 command -v lxc-info >/dev/null 2>&1 || die "LXC tools not found."
 [[ "$WINDOW_TIMEOUT" =~ ^[0-9]+$ ]] && (( WINDOW_TIMEOUT >= 5 && WINDOW_TIMEOUT <= 180 )) ||
     die "Window timeout must be 5-180 seconds."
@@ -49,7 +69,7 @@ sudo grep -Fq "lxc.mount.entry = $WSLG_RUNTIME_DIR run/user/1000 none bind" "$LX
     die "LXC config must bind $WSLG_RUNTIME_DIR to run/user/1000."
 
 echo "========== PREPARE WSL HOST =========="
-dotnet run --project "$PROJECT" -c Release -- prepare-host
+run_runtime prepare-host
 
 echo "========== ASSEMBLE ANDROID FILESYSTEM =========="
 bash "$SCRIPT_DIR/assemble-runtime.sh"
@@ -63,7 +83,7 @@ if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
 fi
 
 echo "========== START ANDROID =========="
-dotnet run --project "$PROJECT" -c Release -- start
+run_runtime start
 
 # The HWC reads this persistent property during device initialization.
 # On a fresh /data directory, set it after the first boot and restart once.
@@ -80,14 +100,21 @@ if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
         # Allow init to persist the property under /data/property before stopping.
         sleep 2
         echo "Restarting Android once so the HWC reads the persisted resize interval..."
-        dotnet run --project "$PROJECT" -c Release -- stop
-        dotnet run --project "$PROJECT" -c Release -- start
+        run_runtime stop
+        run_runtime start
 
         ACTUAL_RESIZE_INTERVAL="$(sudo lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop "$RESIZE_PROPERTY" 2>/dev/null || true)"
         [[ "$ACTUAL_RESIZE_INTERVAL" == "$RESIZE_INTERVAL_MS" ]] ||
             die "Resize interval did not survive Android restart (read back: ${ACTUAL_RESIZE_INTERVAL:-empty})."
     fi
     echo "HWC resize interval active: $RESIZE_INTERVAL_MS ms"
+fi
+
+if [[ "$DESKTOP_MODE" == "bootstrap-app-only" ]]; then
+    echo "========== QUIET APP-ONLY BOOTSTRAP =========="
+    echo "Android is booted without requesting the Waydroid launcher window."
+    echo "The caller can now enable persistent multi-window mode and restart into app-only mode."
+    exit 0
 fi
 
 if [[ "$DESKTOP_MODE" == "full-ui" ]]; then

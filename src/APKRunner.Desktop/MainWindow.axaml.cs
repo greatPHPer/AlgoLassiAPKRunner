@@ -9,16 +9,20 @@ namespace APKRunner.Desktop;
 public sealed partial class MainWindow : Window
 {
     private readonly string _repositoryRoot;
+    private readonly bool _nativeLinuxHost;
     private string? _selectedApkPath;
     private string? _selectedPackageName;
     private bool _busy;
+    private SudoAskPassServer? _sudoAskPassServer;
 
     public MainWindow()
     {
         InitializeComponent();
         _repositoryRoot = FindRepositoryRoot();
+        _nativeLinuxHost = IsNativeLinuxHost();
         Opened += async (_, _) => await RefreshStatusAsync();
         AppendLog("APK Runner desktop control panel started.");
+        AppendLog($"Host backend: {(_nativeLinuxHost ? "native Linux / Waydroid" : "WSL2 / LXC")}");
         AppendLog($"Repository: {_repositoryRoot}");
     }
 
@@ -70,6 +74,11 @@ public sealed partial class MainWindow : Window
     {
         await RunBusyOperationAsync("Starting Android in app-window mode…", async () =>
         {
+            if (!await EnsureSudoAuthorizationAsync())
+            {
+                return;
+            }
+
             var result = await RunScriptAsync("start-apk-runner-session.sh");
             if (!result.Success)
             {
@@ -86,6 +95,11 @@ public sealed partial class MainWindow : Window
     {
         await RunBusyOperationAsync("Stopping Android…", async () =>
         {
+            if (!await EnsureSudoAuthorizationAsync())
+            {
+                return;
+            }
+
             var result = await RunScriptAsync("stop-runtime.sh");
             if (result.Success)
             {
@@ -107,6 +121,11 @@ public sealed partial class MainWindow : Window
 
         await RunBusyOperationAsync($"Installing {Path.GetFileName(apkPath)}…", async () =>
         {
+            if (!await EnsureSudoAuthorizationAsync())
+            {
+                return;
+            }
+
             var status = await GetRuntimeStatusAsync();
             if (!status.Running || !status.BootCompleted || !status.AppOnlyEnabled)
             {
@@ -162,6 +181,7 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            await EndSudoAuthorizationAsync();
             SetBusy(false);
         }
     }
@@ -187,8 +207,187 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async Task<bool> EnsureSudoAuthorizationAsync()
+    {
+        if (_sudoAskPassServer is not null)
+        {
+            return true;
+        }
+
+        var helperPath = GetSudoAskPassHelperPath();
+        if (!File.Exists(helperPath))
+        {
+            AppendLog($"Sudo askpass helper is missing: {helperPath}");
+            return false;
+        }
+
+        if (!OperatingSystem.IsLinux())
+        {
+            AppendLog("In-app sudo authorization is available only on Linux/WSL2.");
+            return false;
+        }
+
+        var password = await RequestSudoPasswordAsync();
+        if (password is null)
+        {
+            AppendLog("Sudo authorization was cancelled.");
+            return false;
+        }
+
+        SudoAskPassServer? server = null;
+        try
+        {
+            server = new SudoAskPassServer(password);
+            password = string.Empty;
+            await server.StartAsync();
+            server.CreateAskPassWrapper(helperPath);
+            _sudoAskPassServer = server;
+
+            var validation = await RunCommandAsync("sudo", ["-A", "-v"]);
+            if (!validation.Success)
+            {
+                AppendCommandOutput(validation);
+                AppendLog("Sudo authorization failed. Check the Ubuntu password and confirm that this Linux user has sudo permissions.");
+                await EndSudoAuthorizationAsync();
+                return false;
+            }
+
+            AppendLog("Sudo authorization succeeded for this operation. The password remains in memory only.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (server is not null)
+            {
+                await server.DisposeAsync();
+            }
+            _sudoAskPassServer = null;
+            AppendLog($"Could not initialize the temporary sudo authorization channel: {ex.Message}");
+            return false;
+        }
+    }
+
+    private string GetSudoAskPassHelperPath() =>
+        Path.Combine(_repositoryRoot, "scripts", "sudo-askpass.py");
+
+    private async Task EndSudoAuthorizationAsync()
+    {
+        var server = _sudoAskPassServer;
+        _sudoAskPassServer = null;
+        if (server is not null)
+        {
+            await server.DisposeAsync();
+        }
+    }
+
+    private async Task<string?> RequestSudoPasswordAsync()
+    {
+        string? password = null;
+        var passwordInput = new TextBox
+        {
+            MinWidth = 340,
+            Height = 38,
+            PasswordChar = '●',
+            PlaceholderText = "Ubuntu password"
+        };
+
+        var message = new TextBlock
+        {
+            Text = "APK Runner needs temporary administrator authorization to manage the Android container. Enter your Ubuntu password. The password is held in memory for this operation and supplied to the local sudo askpass helper only when a privileged command requests it. It is not saved or written to the activity log.",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            MaxWidth = 390
+        };
+
+        var authorizeButton = new Button
+        {
+            Content = "Authorize",
+            MinWidth = 110,
+            Height = 38,
+            IsDefault = true
+        };
+
+        var cancelButton = new Button
+        {
+            Content = "Cancel",
+            MinWidth = 90,
+            Height = 38,
+            IsCancel = true
+        };
+
+        var buttons = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing = 10
+        };
+        buttons.Children.Add(cancelButton);
+        buttons.Children.Add(authorizeButton);
+
+        var content = new StackPanel
+        {
+            Spacing = 14
+        };
+        content.Children.Add(message);
+        content.Children.Add(passwordInput);
+        content.Children.Add(buttons);
+
+        var dialog = new Window
+        {
+            Title = "Authorize APK Runner",
+            Width = 460,
+            Height = 235,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new Border
+            {
+                Padding = new Avalonia.Thickness(22),
+                Child = content
+            }
+        };
+
+        authorizeButton.Click += (_, _) =>
+        {
+            password = passwordInput.Text;
+            passwordInput.Text = string.Empty;
+            dialog.Close();
+        };
+
+        cancelButton.Click += (_, _) =>
+        {
+            passwordInput.Text = string.Empty;
+            dialog.Close();
+        };
+
+        dialog.Opened += (_, _) => passwordInput.Focus();
+        await dialog.ShowDialog(this);
+        return string.IsNullOrEmpty(password) ? null : password;
+    }
+
     private async Task<RuntimeSnapshot> GetRuntimeStatusAsync()
     {
+        if (_nativeLinuxHost)
+        {
+            var status = await RunCommandAsync("waydroid", ["status"]);
+            if (!status.Success)
+            {
+                return new RuntimeSnapshot(false, false, false, false, null, null, status.StandardError.Trim());
+            }
+
+            var containerState = WaydroidStatusParser.GetValue(status.StandardOutput, "Container");
+            var sessionState = WaydroidStatusParser.GetValue(status.StandardOutput, "Session");
+            var containerRunning = string.Equals(containerState, "RUNNING", StringComparison.OrdinalIgnoreCase);
+            var sessionRunning = string.Equals(sessionState, "RUNNING", StringComparison.OrdinalIgnoreCase);
+            var multiWindows = false;
+            if (containerRunning && sessionRunning)
+            {
+                var property = await RunCommandAsync("waydroid", ["prop", "get", "persist.waydroid.multi_windows"]);
+                multiWindows = property.Success && string.Equals(property.StandardOutput.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            }
+
+            return new RuntimeSnapshot(true, containerRunning, sessionRunning, multiWindows,
+                containerState ?? "UNKNOWN", null, status.StandardOutput.Trim());
+        }
+
         var container = Environment.GetEnvironmentVariable("APK_RUNNER_LXC_NAME") ?? "apkrunner-android";
         var state = await RunCommandAsync("sudo", ["-n", "lxc-info", "-n", container, "-sH"]);
         if (!state.Success)
@@ -196,10 +395,10 @@ public sealed partial class MainWindow : Window
             return new RuntimeSnapshot(false, false, false, false, null, null, state.StandardError.Trim());
         }
 
-        var containerState = state.StandardOutput.Trim();
-        if (!string.Equals(containerState, "RUNNING", StringComparison.OrdinalIgnoreCase))
+        var lxcContainerState = state.StandardOutput.Trim();
+        if (!string.Equals(lxcContainerState, "RUNNING", StringComparison.OrdinalIgnoreCase))
         {
-            return new RuntimeSnapshot(true, false, false, false, containerState, null, null);
+            return new RuntimeSnapshot(true, false, false, false, lxcContainerState, null, null);
         }
 
         var boot = await GetAndroidPropertyAsync(container, "sys.boot_completed");
@@ -211,7 +410,7 @@ public sealed partial class MainWindow : Window
             true,
             boot.StandardOutput.Trim() == "1",
             multi.StandardOutput.Trim() == "true",
-            containerState,
+            lxcContainerState,
             windows.StandardOutput.Trim(),
             null);
     }
@@ -221,13 +420,63 @@ public sealed partial class MainWindow : Window
 
     private async Task<CommandResult> RunScriptAsync(string scriptName, params string[] arguments)
     {
-        var scriptPath = Path.Combine(_repositoryRoot, "scripts", "wsl2", scriptName);
+        var scriptDirectory = _nativeLinuxHost ? "linux" : "wsl2";
+        var scriptPath = Path.Combine(_repositoryRoot, "scripts", scriptDirectory, scriptName);
         if (!File.Exists(scriptPath))
         {
             throw new FileNotFoundException($"Required runtime script was not found: {scriptPath}");
         }
 
-        var result = await RunCommandAsync("bash", [scriptPath, .. arguments]);
+        if (_sudoAskPassServer is null)
+        {
+            throw new InvalidOperationException("Sudo authorization has not been initialized for this runtime operation.");
+        }
+
+        const string sudoWrapper = """
+            sudo() {
+                local -a sudo_arguments=()
+                while (($#)); do
+                    case "$1" in
+                        -n|-A) shift ;;
+                        *) sudo_arguments+=("$1"); shift ;;
+                    esac
+                done
+                command sudo -A "${sudo_arguments[@]}"
+            }
+            export -f sudo
+            exec bash "$@"
+            """;
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "bash",
+            WorkingDirectory = _repositoryRoot,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        startInfo.Environment["SUDO_ASKPASS"] = _sudoAskPassServer.AskPassWrapperPath
+            ?? throw new InvalidOperationException("The sudo askpass wrapper was not created.");
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add(sudoWrapper);
+        startInfo.ArgumentList.Add("apk-runner-script");
+        startInfo.ArgumentList.Add(scriptPath);
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start())
+        {
+            return new CommandResult(-1, "", "Could not start the APK Runner helper script.");
+        }
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var result = new CommandResult(process.ExitCode, await stdoutTask, await stderrTask);
         AppendCommandOutput(result);
         return result;
     }
@@ -244,9 +493,30 @@ public sealed partial class MainWindow : Window
             CreateNoWindow = true
         };
 
-        foreach (var argument in arguments)
+        if (_sudoAskPassServer is not null)
         {
-            startInfo.ArgumentList.Add(argument);
+            startInfo.Environment["SUDO_ASKPASS"] = _sudoAskPassServer.AskPassWrapperPath
+                ?? throw new InvalidOperationException("The sudo askpass wrapper was not created.");
+        }
+
+        if (string.Equals(Path.GetFileName(executable), "sudo", StringComparison.Ordinal)
+            && _sudoAskPassServer is not null)
+        {
+            startInfo.ArgumentList.Add("-A");
+            foreach (var argument in arguments)
+            {
+                if (argument is not "-n" and not "-A")
+                {
+                    startInfo.ArgumentList.Add(argument);
+                }
+            }
+        }
+        else
+        {
+            foreach (var argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
         }
 
         using var process = new Process { StartInfo = startInfo };
@@ -296,6 +566,35 @@ public sealed partial class MainWindow : Window
         InstallLaunchButton.IsEnabled = !busy && _selectedApkPath is not null;
     }
 
+    private static bool IsNativeLinuxHost()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WSL_INTEROP")))
+        {
+            return false;
+        }
+
+        try
+        {
+            var kernelRelease = File.ReadAllText("/proc/sys/kernel/osrelease");
+            return !kernelRelease.Contains("microsoft", StringComparison.OrdinalIgnoreCase)
+                && !kernelRelease.Contains("wsl", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static string FindRepositoryRoot()
     {
         var configured = Environment.GetEnvironmentVariable("APK_RUNNER_REPO_ROOT");
@@ -316,8 +615,9 @@ public sealed partial class MainWindow : Window
             var current = new DirectoryInfo(candidate);
             while (current is not null)
             {
-                if (File.Exists(Path.Combine(current.FullName, "scripts", "wsl2", "start-runtime.sh"))
-                    && Directory.Exists(Path.Combine(current.FullName, "src", "APKRunner.Desktop")))
+                var hasWslBackend = File.Exists(Path.Combine(current.FullName, "scripts", "wsl2", "start-runtime.sh"));
+                var hasNativeLinuxBackend = File.Exists(Path.Combine(current.FullName, "scripts", "linux", "check-host.sh"));
+                if (hasWslBackend || hasNativeLinuxBackend)
                 {
                     return current.FullName;
                 }
@@ -326,7 +626,7 @@ public sealed partial class MainWindow : Window
         }
 
         throw new DirectoryNotFoundException(
-            "Could not locate the APK Runner repository. Launch with scripts/wsl2/run-apk-runner.sh from the repository checkout.");
+            "Could not locate the APK Runner repository. Launch with scripts/linux/run-apk-runner.sh on native Linux or scripts/wsl2/run-apk-runner.sh inside WSL2.");
     }
 
     private sealed record CommandResult(int ExitCode, string StandardOutput, string StandardError)
