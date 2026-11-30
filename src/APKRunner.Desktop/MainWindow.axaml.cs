@@ -9,6 +9,7 @@ namespace APKRunner.Desktop;
 public sealed partial class MainWindow : Window
 {
     private readonly string _repositoryRoot;
+    private readonly bool _nativeLinuxHost;
     private string? _selectedApkPath;
     private string? _selectedPackageName;
     private bool _busy;
@@ -17,8 +18,10 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _repositoryRoot = FindRepositoryRoot();
+        _nativeLinuxHost = IsNativeLinuxHost();
         Opened += async (_, _) => await RefreshStatusAsync();
         AppendLog("APK Runner desktop control panel started.");
+        AppendLog($"Host backend: {(_nativeLinuxHost ? "native Linux / Waydroid" : "WSL2 / LXC")}");
         AppendLog($"Repository: {_repositoryRoot}");
     }
 
@@ -189,6 +192,29 @@ public sealed partial class MainWindow : Window
 
     private async Task<RuntimeSnapshot> GetRuntimeStatusAsync()
     {
+        if (_nativeLinuxHost)
+        {
+            var status = await RunCommandAsync("waydroid", ["status"]);
+            if (!status.Success)
+            {
+                return new RuntimeSnapshot(false, false, false, false, null, null, status.StandardError.Trim());
+            }
+
+            var containerState = WaydroidStatusParser.GetValue(status.StandardOutput, "Container");
+            var sessionState = WaydroidStatusParser.GetValue(status.StandardOutput, "Session");
+            var containerRunning = string.Equals(containerState, "RUNNING", StringComparison.OrdinalIgnoreCase);
+            var sessionRunning = string.Equals(sessionState, "RUNNING", StringComparison.OrdinalIgnoreCase);
+            var multiWindows = false;
+            if (containerRunning && sessionRunning)
+            {
+                var property = await RunCommandAsync("waydroid", ["prop", "get", "persist.waydroid.multi_windows"]);
+                multiWindows = property.Success && string.Equals(property.StandardOutput.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            }
+
+            return new RuntimeSnapshot(true, containerRunning, sessionRunning, multiWindows,
+                containerState ?? "UNKNOWN", null, status.StandardOutput.Trim());
+        }
+
         var container = Environment.GetEnvironmentVariable("APK_RUNNER_LXC_NAME") ?? "apkrunner-android";
         var state = await RunCommandAsync("sudo", ["-n", "lxc-info", "-n", container, "-sH"]);
         if (!state.Success)
@@ -221,7 +247,8 @@ public sealed partial class MainWindow : Window
 
     private async Task<CommandResult> RunScriptAsync(string scriptName, params string[] arguments)
     {
-        var scriptPath = Path.Combine(_repositoryRoot, "scripts", "wsl2", scriptName);
+        var scriptDirectory = _nativeLinuxHost ? "linux" : "wsl2";
+        var scriptPath = Path.Combine(_repositoryRoot, "scripts", scriptDirectory, scriptName);
         if (!File.Exists(scriptPath))
         {
             throw new FileNotFoundException($"Required runtime script was not found: {scriptPath}");
@@ -294,6 +321,35 @@ public sealed partial class MainWindow : Window
         _busy = busy;
         BusyBar.IsVisible = busy;
         InstallLaunchButton.IsEnabled = !busy && _selectedApkPath is not null;
+    }
+
+    private static bool IsNativeLinuxHost()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WSL_INTEROP")))
+        {
+            return false;
+        }
+
+        try
+        {
+            var kernelRelease = File.ReadAllText("/proc/sys/kernel/osrelease");
+            return !kernelRelease.Contains("microsoft", StringComparison.OrdinalIgnoreCase)
+                && !kernelRelease.Contains("wsl", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static string FindRepositoryRoot()

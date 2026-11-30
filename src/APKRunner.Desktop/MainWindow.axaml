@@ -53,7 +53,7 @@
                 Click="RefreshStatus_Click" />
         <TextBlock Grid.Column="0" Grid.Row="1" Grid.ColumnSpan="2"
                    x:Name="RuntimeDetailsText"
-                   Text="The runtime stays in Ubuntu WSL2; this window is the APK Runner control panel."
+                   Text="The runtime uses native Waydroid on Linux or the configured WSL2 container backend."
                    FontSize="12" Foreground="#8793A6" TextWrapping="Wrap" />
       </Grid>
     </Border>
@@ -74,7 +74,7 @@
     </Border>
 
     <TextBlock Grid.Row="5"
-               Text="Experimental preview · Requires the configured WSL2 kernel, LXC, Android images and an authenticated sudo session."
+               Text="Experimental preview · Native Linux requires an initialized Waydroid installation; WSL2 requires its configured kernel, LXC and Android images."
                FontSize="11" Foreground="#8793A6" TextWrapping="Wrap" />
   </Grid>
 </Window>
