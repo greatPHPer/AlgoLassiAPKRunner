@@ -24,8 +24,8 @@ RESTART_REQUIRED=0
 
 if [[ "$STATE" == "STOPPED" || -z "$STATE" ]]; then
     echo "========== FIRST ANDROID START =========="
-    echo "Starting the configured Android runtime so its persistent window-mode property can be checked."
-    bash "$SCRIPT_DIR/start-runtime.sh"
+    echo "Starting Android quietly; the full Waydroid launcher window will not be opened."
+    APK_RUNNER_DESKTOP_MODE=bootstrap-app-only bash "$SCRIPT_DIR/start-runtime.sh"
     RESTART_REQUIRED=1
 elif [[ "$STATE" != "RUNNING" ]]; then
     die "Android container is in an unexpected state: ${STATE:-unknown}"
@@ -43,6 +43,10 @@ fi
 
 ACTIVE_APPS="$(sudo -n lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop waydroid.active_apps 2>/dev/null || true)"
 if [[ "$ACTIVE_APPS" == "Waydroid" ]]; then
+    echo "Clearing the stale full-desktop Waydroid launcher request..."
+    sudo -n lxc-attach -n "$CONTAINER_NAME" -- /system/bin/setprop waydroid.active_apps ""
+    CLEARED_ACTIVE_APPS="$(sudo -n lxc-attach -n "$CONTAINER_NAME" -- /system/bin/getprop waydroid.active_apps 2>/dev/null || true)"
+    [[ -z "$CLEARED_ACTIVE_APPS" ]] || die "Could not clear the stale Waydroid desktop request (value: $CLEARED_ACTIVE_APPS)."
     RESTART_REQUIRED=1
 fi
 
