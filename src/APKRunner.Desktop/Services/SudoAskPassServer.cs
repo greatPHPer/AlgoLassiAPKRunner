@@ -20,6 +20,10 @@ internal sealed class SudoAskPassServer : IAsyncDisposable
     public SudoAskPassServer(string password)
     {
         ArgumentException.ThrowIfNullOrEmpty(password);
+        if (!OperatingSystem.IsLinux())
+        {
+            throw new PlatformNotSupportedException("The sudo askpass socket broker is supported only on Linux.");
+        }
 
         var runtimeDirectory = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         if (string.IsNullOrWhiteSpace(runtimeDirectory) || !Directory.Exists(runtimeDirectory))
@@ -38,7 +42,10 @@ internal sealed class SudoAskPassServer : IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         _listener.Bind(new UnixDomainSocketEndPoint(SocketPath));
-        File.SetUnixFileMode(SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        if (OperatingSystem.IsLinux())
+        {
+            File.SetUnixFileMode(SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
         _listener.Listen(backlog: 8);
         _acceptLoop = AcceptLoopAsync(_shutdown.Token);
         return Task.CompletedTask;
@@ -87,7 +94,7 @@ internal sealed class SudoAskPassServer : IAsyncDisposable
             // The prompt is intentionally ignored and never logged.
         }
 
-        var passwordBytes = Encoding.UTF8.GetBytes(_password.AsSpan());
+        var passwordBytes = Encoding.UTF8.GetBytes(_password);
         var response = new byte[passwordBytes.Length + 1];
         Buffer.BlockCopy(passwordBytes, 0, response, 0, passwordBytes.Length);
         response[^1] = (byte)'\n';
