@@ -16,6 +16,7 @@ internal sealed class SudoAskPassServer : IAsyncDisposable
     private bool _disposed;
 
     public string SocketPath { get; }
+    public string? AskPassWrapperPath { get; private set; }
 
     public SudoAskPassServer(string password)
     {
@@ -50,6 +51,37 @@ internal sealed class SudoAskPassServer : IAsyncDisposable
         _acceptLoop = AcceptLoopAsync(_shutdown.Token);
         return Task.CompletedTask;
     }
+
+    public string CreateAskPassWrapper(string helperPath)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!OperatingSystem.IsLinux())
+        {
+            throw new PlatformNotSupportedException("The sudo askpass wrapper is supported only on Linux.");
+        }
+        if (!File.Exists("/usr/bin/python3"))
+        {
+            throw new FileNotFoundException("Python 3 is required by the bundled sudo askpass helper.", "/usr/bin/python3");
+        }
+        if (!File.Exists(helperPath))
+        {
+            throw new FileNotFoundException("The bundled sudo askpass helper was not found.", helperPath);
+        }
+
+        var directory = Path.GetDirectoryName(SocketPath)
+            ?? throw new InvalidOperationException("Could not resolve the temporary socket directory.");
+        var wrapperPath = Path.Combine(directory, $"apkrunner-askpass-{Guid.NewGuid():N}.sh");
+        var script = $"#!/bin/sh\\nexec /usr/bin/python3 {ShellQuote(helperPath)} {ShellQuote(SocketPath)} \\"$@\\"\\n";
+        File.WriteAllText(wrapperPath, script, new UTF8Encoding(false));
+        File.SetUnixFileMode(
+            wrapperPath,
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        AskPassWrapperPath = wrapperPath;
+        return wrapperPath;
+    }
+
+    private static string ShellQuote(string value) =>
+        "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
     private async Task AcceptLoopAsync(CancellationToken cancellationToken)
     {
@@ -137,18 +169,22 @@ internal sealed class SudoAskPassServer : IAsyncDisposable
             }
         }
 
-        try
+        foreach (var temporaryPath in new[] { SocketPath, AskPassWrapperPath })
         {
-            if (File.Exists(SocketPath))
+            try
             {
-                File.Delete(SocketPath);
+                if (!string.IsNullOrWhiteSpace(temporaryPath) && File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch
+            {
+                // XDG_RUNTIME_DIR is private to this user; a stale socket or wrapper can be cleaned on next start.
             }
         }
-        catch
-        {
-            // XDG_RUNTIME_DIR is private to this user; a stale socket can be cleaned on next start.
-        }
 
+        AskPassWrapperPath = null;
         Array.Clear(_password);
         _shutdown.Dispose();
     }
