@@ -40,7 +40,7 @@ jobs:
           for script in scripts/wsl2/*.sh scripts/linux/*.sh; do
             bash -n "$script"
           done
-          python3 -m py_compile scripts/wsl2/*.py tests/wsl2/*.py tests/linux/*.py
+          python3 -m py_compile scripts/sudo-askpass.py scripts/wsl2/*.py tests/wsl2/*.py tests/linux/*.py
 
       - name: Test native Linux Waydroid helpers
         run: python3 -m unittest discover -s tests/linux -v
