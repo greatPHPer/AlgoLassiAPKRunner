@@ -73,6 +73,11 @@ public sealed partial class MainWindow : Window
     {
         await RunBusyOperationAsync("Starting Android in app-window mode…", async () =>
         {
+            if (!await EnsureSudoAuthorizationAsync())
+            {
+                return;
+            }
+
             var result = await RunScriptAsync("start-apk-runner-session.sh");
             if (!result.Success)
             {
@@ -89,6 +94,11 @@ public sealed partial class MainWindow : Window
     {
         await RunBusyOperationAsync("Stopping Android…", async () =>
         {
+            if (!await EnsureSudoAuthorizationAsync())
+            {
+                return;
+            }
+
             var result = await RunScriptAsync("stop-runtime.sh");
             if (result.Success)
             {
@@ -110,6 +120,11 @@ public sealed partial class MainWindow : Window
 
         await RunBusyOperationAsync($"Installing {Path.GetFileName(apkPath)}…", async () =>
         {
+            if (!await EnsureSudoAuthorizationAsync())
+            {
+                return;
+            }
+
             var status = await GetRuntimeStatusAsync();
             if (!status.Running || !status.BootCompleted || !status.AppOnlyEnabled)
             {
@@ -188,6 +203,181 @@ public sealed partial class MainWindow : Window
             RuntimeStatusText.Text = "Status unavailable";
             RuntimeDetailsText.Text = ex.Message;
         }
+    }
+
+    private async Task<bool> EnsureSudoAuthorizationAsync()
+    {
+        var existingAuthorization = await RunCommandAsync("sudo", ["-n", "-v"]);
+        if (existingAuthorization.Success)
+        {
+            return true;
+        }
+
+        var password = await RequestSudoPasswordAsync();
+        if (password is null)
+        {
+            AppendLog("Sudo authorization was cancelled.");
+            return false;
+        }
+
+        AppendLog("Requesting temporary Ubuntu sudo authorization…");
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "sudo",
+            WorkingDirectory = _repositoryRoot,
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-S");
+        startInfo.ArgumentList.Add("-p");
+        startInfo.ArgumentList.Add(string.Empty);
+        startInfo.ArgumentList.Add("-v");
+
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start())
+        {
+            AppendLog("Could not start sudo for authorization.");
+            return false;
+        }
+
+        var standardOutputTask = process.StandardOutput.ReadToEndAsync();
+        var standardErrorTask = process.StandardError.ReadToEndAsync();
+
+        try
+        {
+            await process.StandardInput.WriteLineAsync(password);
+            await process.StandardInput.FlushAsync();
+        }
+        finally
+        {
+            process.StandardInput.Dispose();
+            password = string.Empty;
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync();
+                }
+            }
+            catch
+            {
+                // Preserve the timeout result.
+            }
+
+            _ = await standardOutputTask;
+            _ = await standardErrorTask;
+            AppendLog("Sudo authorization timed out.");
+            return false;
+        }
+
+        _ = await standardOutputTask;
+        var error = (await standardErrorTask).Trim();
+        if (process.ExitCode != 0)
+        {
+            AppendLog("Sudo authorization failed. Check the Ubuntu password and confirm that this Linux user has sudo permissions.");
+            if (!string.IsNullOrWhiteSpace(error))
+            {
+                AppendLog(error);
+            }
+            return false;
+        }
+
+        AppendLog("Sudo authorization succeeded. APK Runner did not save the password.");
+        return true;
+    }
+
+    private async Task<string?> RequestSudoPasswordAsync()
+    {
+        string? password = null;
+        var passwordInput = new PasswordBox
+        {
+            MinWidth = 340,
+            Height = 38
+        };
+
+        var message = new TextBlock
+        {
+            Text = "APK Runner needs temporary administrator authorization to manage the Android container. Enter your Ubuntu password. The password is sent directly to sudo and is not saved or written to the activity log.",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            MaxWidth = 390
+        };
+
+        var authorizeButton = new Button
+        {
+            Content = "Authorize",
+            MinWidth = 110,
+            Height = 38,
+            IsDefault = true
+        };
+
+        var cancelButton = new Button
+        {
+            Content = "Cancel",
+            MinWidth = 90,
+            Height = 38,
+            IsCancel = true
+        };
+
+        var buttons = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing = 10
+        };
+        buttons.Children.Add(cancelButton);
+        buttons.Children.Add(authorizeButton);
+
+        var content = new StackPanel
+        {
+            Spacing = 14
+        };
+        content.Children.Add(message);
+        content.Children.Add(passwordInput);
+        content.Children.Add(buttons);
+
+        var dialog = new Window
+        {
+            Title = "Authorize APK Runner",
+            Width = 460,
+            Height = 235,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new Border
+            {
+                Padding = new Thickness(22),
+                Child = content
+            }
+        };
+
+        authorizeButton.Click += (_, _) =>
+        {
+            password = passwordInput.Password;
+            passwordInput.Password = string.Empty;
+            dialog.Close();
+        };
+
+        cancelButton.Click += (_, _) =>
+        {
+            passwordInput.Password = string.Empty;
+            dialog.Close();
+        };
+
+        dialog.Opened += (_, _) => passwordInput.Focus();
+        await dialog.ShowDialog(this);
+        return string.IsNullOrEmpty(password) ? null : password;
     }
 
     private async Task<RuntimeSnapshot> GetRuntimeStatusAsync()
