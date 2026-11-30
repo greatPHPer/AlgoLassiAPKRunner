@@ -302,10 +302,12 @@ public sealed partial class MainWindow : Window
     private async Task<string?> RequestSudoPasswordAsync()
     {
         string? password = null;
-        var passwordInput = new PasswordBox
+        var passwordInput = new TextBox
         {
             MinWidth = 340,
-            Height = 38
+            Height = 38,
+            PasswordChar = '●',
+            PlaceholderText = "Ubuntu password"
         };
 
         var message = new TextBlock
@@ -357,21 +359,21 @@ public sealed partial class MainWindow : Window
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new Border
             {
-                Padding = new Thickness(22),
+                Padding = new Avalonia.Thickness(22),
                 Child = content
             }
         };
 
         authorizeButton.Click += (_, _) =>
         {
-            password = passwordInput.Password;
-            passwordInput.Password = string.Empty;
+            password = passwordInput.Text;
+            passwordInput.Text = string.Empty;
             dialog.Close();
         };
 
         cancelButton.Click += (_, _) =>
         {
-            passwordInput.Password = string.Empty;
+            passwordInput.Text = string.Empty;
             dialog.Close();
         };
 
