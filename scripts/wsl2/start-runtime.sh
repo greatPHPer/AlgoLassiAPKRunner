@@ -29,8 +29,8 @@ ROOTFS="${APK_RUNNER_ROOTFS:-${APK_RUNNER_RUNTIME_ROOT:-$HOME/apkrunner-runtime}
 
 die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 case "$DESKTOP_MODE" in
-    full-ui|app-only) ;;
-    *) die "APK_RUNNER_DESKTOP_MODE must be 'full-ui' or 'app-only'." ;;
+    full-ui|app-only|bootstrap-app-only) ;;
+    *) die "APK_RUNNER_DESKTOP_MODE must be 'full-ui', 'app-only', or 'bootstrap-app-only'." ;;
 esac
 if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
     [[ "$RESIZE_INTERVAL_MS" =~ ^[0-9]{1,5}$ ]] ||
@@ -108,6 +108,13 @@ if [[ -n "$RESIZE_INTERVAL_MS" ]]; then
             die "Resize interval did not survive Android restart (read back: ${ACTUAL_RESIZE_INTERVAL:-empty})."
     fi
     echo "HWC resize interval active: $RESIZE_INTERVAL_MS ms"
+fi
+
+if [[ "$DESKTOP_MODE" == "bootstrap-app-only" ]]; then
+    echo "========== QUIET APP-ONLY BOOTSTRAP =========="
+    echo "Android is booted without requesting the Waydroid launcher window."
+    echo "The caller can now enable persistent multi-window mode and restart into app-only mode."
+    exit 0
 fi
 
 if [[ "$DESKTOP_MODE" == "full-ui" ]]; then
