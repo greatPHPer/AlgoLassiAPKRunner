@@ -227,18 +227,6 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        try
-        {
-            File.SetUnixFileMode(
-                helperPath,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            AppendLog($"Could not make the temporary sudo askpass helper executable: {ex.Message}");
-            return false;
-        }
-
         var password = await RequestSudoPasswordAsync();
         if (password is null)
         {
@@ -252,6 +240,7 @@ public sealed partial class MainWindow : Window
             server = new SudoAskPassServer(password);
             password = string.Empty;
             await server.StartAsync();
+            server.CreateAskPassWrapper(helperPath);
             _sudoAskPassServer = server;
 
             var validation = await RunCommandAsync("sudo", ["-A", "-v"]);
@@ -467,8 +456,8 @@ public sealed partial class MainWindow : Window
             RedirectStandardError = true,
             CreateNoWindow = true
         };
-        startInfo.Environment["SUDO_ASKPASS"] = GetSudoAskPassHelperPath();
-        startInfo.Environment["APK_RUNNER_SUDO_SOCKET"] = _sudoAskPassServer.SocketPath;
+        startInfo.Environment["SUDO_ASKPASS"] = _sudoAskPassServer.AskPassWrapperPath
+            ?? throw new InvalidOperationException("The sudo askpass wrapper was not created.");
         startInfo.ArgumentList.Add("-c");
         startInfo.ArgumentList.Add(sudoWrapper);
         startInfo.ArgumentList.Add("apk-runner-script");
@@ -506,8 +495,8 @@ public sealed partial class MainWindow : Window
 
         if (_sudoAskPassServer is not null)
         {
-            startInfo.Environment["SUDO_ASKPASS"] = GetSudoAskPassHelperPath();
-            startInfo.Environment["APK_RUNNER_SUDO_SOCKET"] = _sudoAskPassServer.SocketPath;
+            startInfo.Environment["SUDO_ASKPASS"] = _sudoAskPassServer.AskPassWrapperPath
+                ?? throw new InvalidOperationException("The sudo askpass wrapper was not created.");
         }
 
         if (string.Equals(Path.GetFileName(executable), "sudo", StringComparison.Ordinal)
