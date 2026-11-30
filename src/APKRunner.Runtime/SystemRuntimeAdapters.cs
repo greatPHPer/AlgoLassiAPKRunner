@@ -15,9 +15,26 @@ public sealed class ProcessCommandRunner : ICommandRunner
             CreateNoWindow = true
         };
 
-        foreach (var argument in arguments)
+        var useAskPass = string.Equals(Path.GetFileName(executable), "sudo", StringComparison.Ordinal)
+            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SUDO_ASKPASS"));
+
+        if (useAskPass)
         {
-            startInfo.ArgumentList.Add(argument);
+            startInfo.ArgumentList.Add("-A");
+            foreach (var argument in arguments)
+            {
+                if (argument is not "-n" and not "-A")
+                {
+                    startInfo.ArgumentList.Add(argument);
+                }
+            }
+        }
+        else
+        {
+            foreach (var argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
         }
 
         try
