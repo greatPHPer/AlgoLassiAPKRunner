@@ -71,7 +71,7 @@ internal sealed class SudoAskPassServer : IAsyncDisposable
         var directory = Path.GetDirectoryName(SocketPath)
             ?? throw new InvalidOperationException("Could not resolve the temporary socket directory.");
         var wrapperPath = Path.Combine(directory, $"apkrunner-askpass-{Guid.NewGuid():N}.sh");
-        var script = $"#!/bin/sh\\nexec /usr/bin/python3 {ShellQuote(helperPath)} {ShellQuote(SocketPath)} \\"$@\\"\\n";
+        var script = $"#!/bin/sh\nexec /usr/bin/python3 {ShellQuote(helperPath)} {ShellQuote(SocketPath)} \"$@\"\n";
         File.WriteAllText(wrapperPath, script, new UTF8Encoding(false));
         File.SetUnixFileMode(
             wrapperPath,
