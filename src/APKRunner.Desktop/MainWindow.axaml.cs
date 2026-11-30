@@ -372,7 +372,9 @@ public sealed partial class MainWindow : Window
             var current = new DirectoryInfo(candidate);
             while (current is not null)
             {
-                if (File.Exists(Path.Combine(current.FullName, "scripts", "wsl2", "start-runtime.sh"))
+                var hasWslBackend = File.Exists(Path.Combine(current.FullName, "scripts", "wsl2", "start-runtime.sh"));
+                var hasNativeLinuxBackend = File.Exists(Path.Combine(current.FullName, "scripts", "linux", "check-host.sh"));
+                if ((hasWslBackend || hasNativeLinuxBackend)
                     && Directory.Exists(Path.Combine(current.FullName, "src", "APKRunner.Desktop")))
                 {
                     return current.FullName;
