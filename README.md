@@ -107,7 +107,9 @@ Environment variables remain available for one-off overrides when no repository 
 
 ### App-only desktop mode (experimental)
 
-The default startup remains the validated full Android UI. To try individual APK windows, first enable Waydroid's persistent multi-window property while Android is running:
+The generic `start-runtime.sh` command still defaults to the full Android UI for manual runtime diagnostics. The APK Runner desktop button uses `start-apk-runner-session.sh`, which now performs a quiet bootstrap, enables Waydroid's persistent multi-window property, clears any stale full-desktop launcher request, and restarts directly into app-only mode without intentionally opening the Android launcher window.
+
+To configure app-only mode manually, first enable Waydroid's persistent multi-window property while Android is running:
 
 ~~~bash
 bash scripts/wsl2/configure-window-mode.sh app-only
