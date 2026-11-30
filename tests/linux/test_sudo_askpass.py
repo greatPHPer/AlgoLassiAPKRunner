@@ -37,13 +37,10 @@ class SudoAskPassHelperTests(unittest.TestCase):
             worker = threading.Thread(target=serve, daemon=True)
             worker.start()
 
-            environment = os.environ.copy()
-            environment["APK_RUNNER_SUDO_SOCKET"] = socket_path
             result = subprocess.run(
-                [sys.executable, str(HELPER), "Password for test:"],
+                [sys.executable, str(HELPER), socket_path, "Password for test:"],
                 check=False,
                 capture_output=True,
-                env=environment,
                 timeout=10,
             )
 
