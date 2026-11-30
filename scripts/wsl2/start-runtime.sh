@@ -16,7 +16,7 @@ if [[ -f "$RUNTIME_ENV_FILE" ]]; then
     set +a
 fi
 
-RUNTIME_APP="$REPO_ROOT/app/runtime/APKRunner.Runtime"
+RUNTIME_APP_DLL="$REPO_ROOT/app/runtime/APKRunner.Runtime.dll"
 RUNTIME_PROJECT="$REPO_ROOT/src/APKRunner.Runtime/APKRunner.Runtime.csproj"
 CONTAINER_NAME="${APK_RUNNER_LXC_NAME:-apkrunner-android}"
 LXC_CONFIG="${APK_RUNNER_LXC_CONFIG:-/var/lib/lxc/$CONTAINER_NAME/config}"
@@ -41,16 +41,18 @@ fi
 grep -qiE 'microsoft|wsl' /proc/sys/kernel/osrelease || die "WSL2 is required."
 command -v dotnet >/dev/null 2>&1 || die ".NET 10 runtime/command not found."
 
-# The downloadable bundle contains the framework-dependent Runtime AppHost.
+# Invoke the packaged runtime controller assembly through dotnet. CloudRunner
+# explicitly marks only the selected desktop entrypoint executable; using the
+# DLL here avoids depending on ZIP/DrvFS preserving the runtime AppHost mode.
 # Source checkouts retain the SDK-based fallback for development.
-if [[ -x "$RUNTIME_APP" ]]; then
-    RUNTIME_COMMAND=("$RUNTIME_APP")
+if [[ -f "$RUNTIME_APP_DLL" ]]; then
+    RUNTIME_COMMAND=(dotnet "$RUNTIME_APP_DLL")
 elif [[ -f "$RUNTIME_PROJECT" ]]; then
     dotnet --list-sdks 2>/dev/null | grep -qE '^10\.' ||
-        die "The source checkout requires the .NET 10 SDK; the packaged Runtime AppHost is not present."
+        die "The source checkout requires the .NET 10 SDK; the packaged runtime assembly is not present."
     RUNTIME_COMMAND=(dotnet run --project "$RUNTIME_PROJECT" -c Release --)
 else
-    die "Runtime controller is missing. Expected bundled AppHost at $RUNTIME_APP or source project at $RUNTIME_PROJECT."
+    die "Runtime controller is missing. Expected bundled assembly at $RUNTIME_APP_DLL or source project at $RUNTIME_PROJECT."
 fi
 
 run_runtime() {
